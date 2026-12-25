@@ -20,4 +20,9 @@ nær(M.polyareal([[[10, 60], [10.001, 60], [10.001, 60.001], [10, 60.001], [10, 
 assert(M.iPolygon([10.0005, 60.0005], [[[10, 60], [10.001, 60], [10.001, 60.001], [10, 60.001], [10, 60]]]));
 const eg = { kode: '111', tomt: 800 }, nb = (o) => M.ulikhet(eg, { meter: 100, kode: '111', tomt: 800, ...o }, '01');
 assert(nb({}) < nb({ meter: 250 }) && nb({}) < nb({ kode: '112' }) && nb({}) < nb({ tomt: 1600 }) && nb({ tomt: 900 }) < nb({ tomt: undefined }));
+assert.equal(M.anslaAreal('01', '111', 1, { m2: 130, hoyde: 5 }), 165);
+assert.equal(M.anslaAreal('03', '142', 61, { m2: 864, hoyde: 22 }), 70);
+assert.equal(M.anslaAreal('02', '121', 2, { m2: 131, hoyde: 5 }), 110);
+assert.equal(M.anslaAreal('01', '111', 1, { m2: 2000, hoyde: 5 }), 350);
+assert.equal(M.anslaAreal('01', '111', 1, null), null); assert.equal(M.anslaAreal('03', '322', 9, { m2: 300, hoyde: 15 }), null);
 console.log('alle modelltester ok');

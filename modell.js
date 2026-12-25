@@ -64,6 +64,16 @@
     return { modeller: ut, verdi, lav: Math.min(verdi * (1 - u), ...ut.map(m => m.verdi)), hoy: Math.max(verdi * (1 + u), ...ut.map(m => m.verdi)) };
   }
 
+  // Grovt anslag på BRA-i per bolig ut fra bygningens grunnflate. Etasjer og fratrekk er SKJØNN.
+  // flate: {m2, hoyde} fra kartflisene. hoyde 5 betyr at høyden er ukjent der.
+  function anslaAreal(type, kode, enheter, flate) {
+    if (!flate || !(flate.m2 > 20) || boligtype(kode) !== type) return null;
+    const kjent = flate.hoyde && flate.hoyde !== 5 ? Math.max(1, Math.round(flate.hoyde / 3.66)) : 0, k = +kode;
+    const etasjer = kjent || (type === '01' ? 1.5 : type === '02' ? 2 : { 141: 2, 144: 2, 142: 3.5, 145: 3.5 }[k] || 5);
+    const m2 = flate.m2 * etasjer * (type === '03' ? 0.8 : 0.85) / (type === '01' ? 1 : Math.max(1, enheter || 1));
+    const [lav, hoy] = { '01': [60, 350], '02': [45, 220], '03': [30, 120] }[type];
+    return Math.round(Math.min(hoy, Math.max(lav, m2)) / 5) * 5;
+  }
   // Hvor ulik en nabobolig er. Lavere = likere. x: {meter, kode, enheter, tomt}
   function ulikhet(egen, x, type) {
     const forhold = (a, b) => a > 0 && b > 0 ? Math.abs(Math.log(a / b)) : 0.7;   // 0.7 ≈ dobbelt så stor, brukt når tall mangler
@@ -85,6 +95,6 @@
     }
     return inne;
   }
-  const M = { TYPER, TYPISK, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
+  const M = { TYPER, TYPISK, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Modell = M;
 })(this);
