@@ -185,7 +185,7 @@ async function apne(a, fraHistorikk, strok) {
   document.title = a.adressetekst + ' – Boligverdi'; document.body.className = 'valgt';
   const siste = lager.les('siste', []).filter(x => x.l !== lenke(a)); siste.unshift({ l: lenke(a), n: `${a.adressetekst}, ${tittel(a.poststed)}` }); lager.skriv('siste', siste.slice(0, 4));
   lag.clearLayers(); kart.invalidateSize(); kart.setView([lat, lon], 18);
-  L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 3, fillColor: '#b9561b', fillOpacity: 1 }).addTo(lag);
+  L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 3, fillColor: '#1f5a94', fillOpacity: 1 }).addTo(lag);
   const id = 'bolig:' + a.adresseid, lagret = lager.les(id, {});
   if (strok && lagret.strok === undefined) { lagret.strok = strok; lager.skriv(id, lagret); }   // samme nabolag, samme beliggenhet
   B = { a, id, inn: { type: '', areal: '', standard: 5, strok: 0, forrigePris: '', forrigeTid: '', annonse: '', annonsePris: '', annonseTid: '', salg: [], ...lagret }, brukerType: !!lagret.type, priser: {}, indeks: null };
@@ -195,7 +195,7 @@ async function apne(a, fraHistorikk, strok) {
   hentPriser(a.kommunenummer).then(p => { if (her()) { B.priser = p; B.prisKlar = true; regn(); } }, () => { if (her()) { B.prisFeil = true; regn(); } });
   pTomt.then(t => {
     if (!her()) return; B.tomt = t;
-    if (t) { const g = L.geoJSON(t.geojson, { style: { color: '#b9561b', weight: 3, fillColor: '#f0a05a', fillOpacity: .22 }, interactive: false }).addTo(lag); g.bringToBack(); if (t.areal < 200000) kart.fitBounds(g.getBounds(), { maxZoom: 18, padding: [50, 50] }); }
+    if (t) { const g = L.geoJSON(t.geojson, { style: { color: '#1f5a94', weight: 4, fillColor: '#5b9bd5', fillOpacity: .28 }, interactive: false }).addTo(lag); g.bringToBack(); if (t.areal < 200000) kart.fitBounds(g.getBounds(), { maxZoom: 18, padding: [50, 50] }); }
     hentFare(a, t).then(f => { if (her()) tegnFare(f); });
   });
   Promise.all([pTomt, pBygg]).then(async ([t, b]) => {
@@ -223,32 +223,45 @@ function tegnRamme() {
   $('#bolig').innerHTML = `
   <section class="topp"><h1>${esc(a.adressetekst)}</h1><p>${esc([a.postnummer, tittel(a.poststed)].filter(Boolean).join(' '))}, ${esc(tittel(a.kommunenavn))} kommune</p></section>
   <section class="verdi" id="verdi" aria-live="polite"></section>
-  <section><h2>Om boligen</h2>
+  <nav class="hopp" aria-label="Hopp til">${[['bolig', 'Boligen'], ['hist', 'Salg'], ['regn', 'Utregning'], ['omrade', 'Området']].map(([k, n]) => `<button type="button" class="${k}" data-til="g-${k}">${n}</button>`).join('')}</nav>
+  <div class="gruppe bolig" id="g-bolig"><h2>Boligen</h2>
+  <section><h3>Om boligen</h3>
     <div class="felter">
       <label><span>Boligtype</span><select id="type"><option value="">Velg type</option>${Object.entries(M.TYPER).map(([k, v]) => `<option value="${k}"${k === inn.type ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label><span>Areal, BRA-i <em>(m²)</em></span><input id="areal" inputmode="decimal" value="${esc(inn.areal)}" placeholder="Skriv areal"></label>
       <label class="hel"><span>Standard: <em id="stdtekst"></em></span><input id="standard" type="range" min="1" max="10" value="${+inn.standard}"></label>
       <label class="hel"><span>Beliggenhet i kommunen</span><select id="strok">${[[-.2, 'Mye rimeligere enn snittet (−20 %)'], [-.1, 'Litt rimeligere enn snittet (−10 %)'], [0, 'Som snittet i kommunen'], [.1, 'Litt dyrere enn snittet (+10 %)'], [.2, 'Mye dyrere enn snittet (+20 %)'], [.35, 'Blant de dyreste strøkene (+35 %)']].map(([v, t]) => `<option value="${v}"${v === +inn.strok ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div><div id="typevarsel"></div></section>
-  <section><h2>Lagt ut for salg?</h2>
+  <section><h3>Eiendommen</h3><div id="fakta"><p class="hint laster">Henter fra matrikkelen …</p></div></section>
+  </div>
+  <div class="gruppe hist" id="g-hist"><h2>Salg</h2>
+  <section><h3>Sist solgt</h3>
+    <p class="annonse" id="solgtstatus"></p><dl id="solgtidag" hidden></dl><p class="hint" id="solgthint"></p>
+    <p class="knapper"><a class="knapp" href="${esc(historikk(a))}" target="_blank" rel="noopener">Finn siste salgspris</a></p>
+    <div class="felter"><label><span>Solgt for <em>(kr)</em></span><input id="forrigePris" inputmode="numeric" value="${esc(inn.forrigePris)}"></label><label><span>Når</span><select id="forrigeTid">${tidvalg(inn.forrigeTid)}</select></label></div></section>
+  <section><h3>Lagt ut for salg?</h3>
     <p class="annonse" id="annonsestatus"></p><p class="hint" id="annonsehint"></p>
-    <p class="knapper"><a class="knapp" href="${esc(historikk(a))}" target="_blank" rel="noopener">Se annonser og salg</a><a class="knapp" href="${esc(finnSok(a))}" target="_blank" rel="noopener">Søk på FINN</a></p>
+    <p class="knapper"><a class="knapp" href="${esc(historikk(a))}" target="_blank" rel="noopener">Se annonser</a><a class="knapp" href="${esc(finnSok(a))}" target="_blank" rel="noopener">Søk på FINN</a></p>
     <div class="felter"><label class="hel"><span>Hva fant du?</span><select id="annonse"><option value="">Ikke sjekket</option>${Object.entries(ANNONSE).map(([k, v]) => `<option value="${k}"${k === inn.annonse ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
     <label class="medpris"><span>Prisantydning <em>(kr)</em></span><input id="annonsePris" inputmode="numeric" value="${esc(inn.annonsePris)}"></label><label class="medpris"><span>Lagt ut</span><select id="annonseTid">${tidvalg(inn.annonseTid)}</select></label></div></section>
-  <section><h2>Slik er verdien regnet ut</h2>
+  </div>
+  <div class="gruppe regn" id="g-regn"><h2>Utregning</h2>
+  <section><h3>Slik er verdien regnet ut</h3>
     <div class="modell"><div class="hode"><span>Prisnivået i kommunen</span><b id="m-snitt"></b></div><p class="hint" id="h-snitt"></p></div>
-    <div class="modell"><div class="hode"><span>Forrige salg, justert til i dag</span><b id="m-forrige"></b></div><p class="hint" id="h-forrige"></p>
-      <div class="felter"><label><span>Forrige pris <em>(kr)</em></span><input id="forrigePris" inputmode="numeric" value="${esc(inn.forrigePris)}"></label><label><span>Solgt</span><select id="forrigeTid">${tidvalg(inn.forrigeTid)}</select></label></div></div>
+    <div class="modell"><div class="hode"><span>Forrige salg, justert til i dag</span><b id="m-forrige"></b></div><p class="hint" id="h-forrige"></p></div>
     <div class="modell"><div class="hode"><span>Lignende salg i nærheten</span><b id="m-salg"></b></div><p class="hint" id="h-salg"></p><div id="salgliste"></div><button type="button" class="leggtil" id="leggtil">Legg til salg</button></div>
   </section>
-  <section><h2>Eiendommen</h2><div id="fakta"><p class="hint laster">Henter fra matrikkelen …</p></div></section>
-  <section><h2>Naturfare</h2><div id="fare"><p class="hint laster">Sjekker NVEs kart …</p></div></section>
-  <section><h2>Prisutvikling</h2><div id="utvikling"><p class="hint laster">Venter på boligtype …</p></div></section>
-  <section id="nabodel"><h2>Sammenlignbare boliger i nærområdet</h2><div id="naboer"><p class="hint">Venter på boligtype …</p></div></section>
+  </div>
+  <div class="gruppe omrade" id="g-omrade"><h2>Området</h2>
+  <section><h3>Prisutvikling</h3><div id="utvikling"><p class="hint laster">Venter på boligtype …</p></div></section>
+  <section><h3>Naturfare</h3><div id="fare"><p class="hint laster">Sjekker NVEs kart …</p></div></section>
+  <section id="nabodel"><h3>Sammenlignbare boliger i nærområdet</h3><div id="naboer"><p class="hint">Venter på boligtype …</p></div></section>
+  </div>
   <section class="kilder"><p>Verdien er et grovt anslag og ikke en takst eller e-takst. Kvadratmeterpriser og indeks er fra <a href="https://www.ssb.no/bpi" target="_blank" rel="noopener">SSB</a>. Justeringene for størrelse, standard og beliggenhet, og spennet rundt verdien, er skjønn.</p><p>Adresser, tomt og bygninger er fra Kartverket, faresoner fra NVE. Grunnflaten på bygninger er fra <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, via OpenFreeMap og OpenMapTiles. Annonser og tinglyste salg åpnes hos Eiendomssjekk og FINN, som er egne tjenester. Eier og heftelser finner du hos <a href="https://seeiendom.kartverket.no/" target="_blank" rel="noopener">Se eiendom</a>.</p><p>Det du skriver inn, lagres bare i denne nettleseren.</p></section>`;
   for (const k of ['areal', 'standard', 'strok', 'forrigePris', 'forrigeTid', 'annonse', 'annonsePris', 'annonseTid']) $('#' + k)?.addEventListener('input', e => { inn[k] = e.target.value; lagre(); regn(); });
   $('#type').addEventListener('input', e => { inn.type = e.target.value; B.brukerType = !!inn.type; lagre(); velgType(); });
   for (const k of ['forrigePris', 'annonsePris']) $('#' + k).addEventListener('change', e => { const n = nr(e.target.value); if (n) e.target.value = inn[k] = tall(n); lagre(); });
+  $('.hopp').addEventListener('click', e => { const t = e.target.closest('[data-til]'); if (t) $('#' + t.dataset.til).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   $('#leggtil').addEventListener('click', () => { inn.salg.push({ pris: '', areal: '', tid: '' }); tegnSalg(); $('#salgliste').lastElementChild.querySelector('input').focus(); });
   const b = B;
   new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); b.naboSynlig = true; if (B === b) visNaboer(); } }, { rootMargin: '500px' }).observe($('#nabodel'));
@@ -268,7 +281,7 @@ async function visNaboer() {
   el.innerHTML = `<p class="hint">Valgt ut fra type, avstand og ${type === '03' ? 'antall enheter i bygget' : 'tomtestørrelse'}. Prisene er våre anslag ut fra størrelse og prisnivået i kommunen, ikke det boligene ble solgt for.${type === '03' ? ' For hvert bygg gjelder prisen en gjennomsnittlig leilighet.' : ''} Under «Annonser og salg» kan du se om boligen er lagt ut eller solgt, og så legge salgsprisen inn i utregningen.</p>
   <ul class="naboer">${l.map((x, i) => `<li><div><a href="${esc(lenke(x.a))}" data-i="${i}">${esc(x.a.adressetekst)}</a><small>${esc(byggnavn(x))}</small><small>${[x.meter < 1000 ? `${Math.max(10, Math.round(x.meter / 10) * 10)} m unna` : `${(x.meter / 1000).toFixed(1).replace('.', ',')} km unna`, type === '03' ? (x.enheter ? `${x.enheter} ${x.enheter === 1 ? 'enhet' : 'enheter'} i bygget` : '') : x.tomt ? `tomt ${tall(x.tomt)} m²` : ''].filter(Boolean).join(', ')}</small></div><div class="pris"><b data-pris="${i}">…</b><small>${x.m2 ? 'Anslått' : 'Typisk'} ${x.m2 || M.TYPISK[type]} m²</small></div><button type="button" data-i="${i}" aria-label="Legg inn salgspris for ${esc(x.a.adressetekst)}">Legg inn salgspris</button><a class="histlenke" href="${esc(historikk(x.a))}" target="_blank" rel="noopener" aria-label="Se annonser og salg for ${esc(x.a.adressetekst)}">Annonser og salg</a></li>`).join('')}</ul>`;
   b.naboer = l; regn();
-  l.forEach(x => L.circleMarker([x.a.representasjonspunkt.lat, x.a.representasjonspunkt.lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#12372f', fillOpacity: 1, bubblingMouseEvents: false }).bindTooltip(esc(x.a.adressetekst)).on('click', () => apne(x.a, false, +b.inn.strok)).addTo(b.naboLag));
+  l.forEach(x => L.circleMarker([x.a.representasjonspunkt.lat, x.a.representasjonspunkt.lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#6a3f8f', fillOpacity: 1, bubblingMouseEvents: false }).bindTooltip(esc(x.a.adressetekst)).on('click', () => apne(x.a, false, +b.inn.strok)).addTo(b.naboLag));
   el.onclick = e => {
     const t = e.target.closest('[data-i]'); if (!t || e.metaKey || e.ctrlKey) return;
     const x = l[t.dataset.i]; e.preventDefault();
@@ -300,7 +313,17 @@ function regn() {
   for (const k of ['snitt', 'forrige', 'salg']) $('#m-' + k).innerHTML = mod[k] ? kr(mod[k].verdi) : '<span class="tom">Ikke med</span>';
   $('#h-snitt').textContent = p ? `${tall(p.pris)} kr per m² i ${p.navn} for denne boligtypen. Snitt av ${tall(p.antall)} salg fra ${kvartal(p.fra)} til ${kvartal(p.til)}.${p.niva !== 'kommune' ? ' Kommunen har for få salg til at SSB publiserer egne tall, så anslaget er ekstra usikkert.' : ''}`
     : B.prisFeil ? 'Fikk ikke hentet priser fra SSB. Last siden på nytt for å prøve igjen.' : !type ? 'Velg boligtype for å regne ut.' : 'Henter priser fra SSB …';
-  $('#h-forrige').textContent = mod.forrige ? `Prisene i ${indeks.navn} har endret seg ${mod.forrige.faktor >= 1 ? '+' : '−'}${tall(Math.abs(mod.forrige.faktor - 1) * 100)} % siden da. Oppussing er ikke regnet med.` : 'Gir det sikreste anslaget. Skriv inn hva boligen sist ble solgt for, medregnet fellesgjeld. Tinglyste salg finner du under «Se annonser og salg».';
+  const fp = nr(inn.forrigePris), harSolgt = fp > 0, solgtTekst = harSolgt ? `${tall(fp)} kr` + (inn.forrigeTid ? `, ${kvartal(inn.forrigeTid)}` : '') : '';
+  $('#solgtstatus').textContent = solgtTekst || 'Ikke lagt inn ennå';
+  $('#solgtidag').hidden = !mod.forrige;
+  if (mod.forrige) {
+    const f = mod.forrige, d = nr(kr(f.verdi)) - fp, t = d < 0 ? '−' : '+';
+    $('#solgtidag').innerHTML = `<div><dt>Tilsvarer i dag</dt><dd>${kr(f.verdi)}</dd></div><div><dt>Prisvekst siden da</dt><dd>${t}${tall(Math.abs(f.faktor - 1) * 100)} % (${t}${tall(Math.abs(d))} kr)</dd></div>`;
+  }
+  $('#solgthint').textContent = mod.forrige ? `Regnet ut fra prisveksten i ${indeks.navn}. Oppussing er ikke med.`
+    : harSolgt ? (inn.forrigeTid ? (type ? 'Henter prisveksten …' : 'Velg boligtype for å se hva det tilsvarer i dag.') : 'Velg når den ble solgt, så ser du hva det tilsvarer i dag.')
+      : 'Finn tinglyst pris hos Eiendomssjekk og skriv den inn her, medregnet fellesgjeld. Da ser du hva den tilsvarer i dag.';
+  $('#h-forrige').textContent = mod.forrige ? `Prisene i ${indeks.navn} har endret seg ${mod.forrige.faktor >= 1 ? '+' : '−'}${tall(Math.abs(mod.forrige.faktor - 1) * 100)} % siden da. Oppussing er ikke regnet med.` : 'Gir det sikreste anslaget. Legg inn pris og tidspunkt under «Sist solgt».';
   $('#h-salg').textContent = mod.salg ? `Medianen av ${mod.salg.antall} salg, justert for størrelse og prisvekst.` : 'Legg inn boliger som ligner. Tre eller flere gir best resultat.';
   const ap = nr(inn.annonsePris), ute = inn.annonse && inn.annonse !== 'nei', harPris = ute && ap > 0;
   $('#annonsestatus').textContent = (ANNONSE[inn.annonse] || 'Ikke sjekket ennå') + (harPris ? `, ${tall(ap)} kr` : '') + (ute && inn.annonseTid ? ` (${kvartal(inn.annonseTid)})` : '');
@@ -320,9 +343,9 @@ function regn() {
     v.innerHTML = `<p>Anslått verdi</p><p class="mangler">${!type ? (B.byggKlar ? 'Velg boligtype under for å se et anslag.' : 'Henter boligen …') : B.prisFeil ? 'Fikk ikke hentet priser fra SSB.' : 'Regner ut …'}</p>`;
   } else {
     const pos = Math.min(98, Math.max(2, (r.verdi - r.lav) / (r.hoy - r.lav) * 100));
-    v.innerHTML = `<p>Anslått verdi</p><div class="tall">${kr(r.verdi)}</div><p>${tall(r.verdi / areal)} kr per m²</p>
+    v.innerHTML = `<p>Anslått verdi</p><div class="tall">${kr(r.verdi)}</div><p>${tall(r.verdi / areal)} kr per m²</p>${harSolgt ? `<p>Sist solgt for ${solgtTekst}</p>` : ''}
     <div class="spenn"><i style="left:${pos}%"></i></div><div class="ender"><span>${kr(r.lav)}</span><span>${kr(r.hoy)}</span></div>
-    ${oppgitt > 0 ? (r.modeller.length === 1 && mod.snitt ? '<p class="merk">Bygger bare på snittprisen i kommunen. Legg inn forrige salgspris for et bedre anslag.</p>' : '') : `<p class="merk">Regnet med ${areal} m², ${anslag ? `anslått ut fra bygningens grunnflate${type === '03' ? ' og antall enheter' : ''}` : 'som er et typisk areal'}. Skriv inn riktig areal under.</p>`}`;
+    ${oppgitt > 0 ? (r.modeller.length === 1 && mod.snitt ? '<p class="merk">Bygger bare på snittprisen i kommunen. Legg inn hva boligen sist ble solgt for, så blir anslaget bedre.</p>' : '') : `<p class="merk">Regnet med ${areal} m², ${anslag ? `anslått ut fra bygningens grunnflate${type === '03' ? ' og antall enheter' : ''}` : 'som er et typisk areal'}. Skriv inn riktig areal under.</p>`}`;
   }
   const ikke = B.byggKlar && B.bygg && !M.boligtype(B.bygg.kode);
   $('#typevarsel').innerHTML = ikke ? `<p class="varsel">Bygget er registrert som «${esc(byggnavn(B.bygg).toLowerCase())}». ${+B.bygg.kode >= 200 ? 'Gjelder det en bolig i bygget, velger du boligtype selv.' : 'Prisene gjelder vanlige boliger, så anslaget passer dårlig her.'}</p>` : '';
@@ -354,8 +377,8 @@ function tegnGraf({ navn, rader }, type) {
   <div class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Prisindeks fra ${kvartal(d[0].tid)} til ${kvartal(s.tid)}, fra ${tall(d[0].v)} til ${tall(s.v)}">
   ${streker.map(t => `<line x1="${v}" x2="${W - h}" y1="${y(t)}" y2="${y(t)}" stroke="#d5deda"/><text x="${v - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('')}
   ${d.map((r, i) => /K1$/.test(r.tid) && +r.tid.slice(0, 4) % 2 === 0 ? `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${r.tid.slice(0, 4)}</text>` : '').join('')}
-  <path d="M${d.map((r, i) => x(i).toFixed(1) + ' ' + y(r.v).toFixed(1)).join('L')}" fill="none" stroke="#1d6a56" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-  <g class="pek"><line y1="${o}" y2="${H - n}" stroke="#566760" visibility="hidden"/><circle r="5" cx="${x(d.length - 1)}" cy="${y(s.v)}" fill="#1d6a56" stroke="#fff" stroke-width="2"/></g>
+  <path d="M${d.map((r, i) => x(i).toFixed(1) + ' ' + y(r.v).toFixed(1)).join('L')}" fill="none" stroke="#6a3f8f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <g class="pek"><line y1="${o}" y2="${H - n}" stroke="#566760" visibility="hidden"/><circle r="5" cx="${x(d.length - 1)}" cy="${y(s.v)}" fill="#6a3f8f" stroke="#fff" stroke-width="2"/></g>
   <text class="slutt" x="${W - h + 9}" y="${y(s.v) + 4}" style="font-weight:600;fill:#13241f">${tall(s.v)}</text></svg><div class="tips" hidden></div></div>
   <details><summary>Vis tallene i tabell</summary><table><tr><th scope="col">Kvartal</th><th scope="col">Indeks</th></tr>${[...d].reverse().map(r => `<tr><td>${kvartal(r.tid)}</td><td>${r.v.toFixed(1).replace('.', ',')}</td></tr>`).join('')}</table></details>`;
   const g = $('.graf'), tips = $('.tips'), linje = g.querySelector('.pek line'), prikk = g.querySelector('.pek circle');

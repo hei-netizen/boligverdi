@@ -7,7 +7,7 @@ body{background:var(--flate);font-size:16px}
 #panel{position:relative;z-index:1;background:var(--flate)}
 h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
 h1{font-size:2.1rem;line-height:1.08;letter-spacing:-.025em;font-weight:700;text-wrap:balance}
-h2{font-size:1.2rem;letter-spacing:-.01em;line-height:1.25;font-weight:700}
+h2,h3{font-size:1.2rem;letter-spacing:-.01em;line-height:1.25;font-weight:700}
 .skjult{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .merke{font-weight:800;letter-spacing:-.02em;color:var(--gran);text-decoration:none;font-size:1.05rem;display:inline-block;padding:4px 0}
 .intro{margin:20px 0 18px}.intro p{color:var(--dempet);margin-top:8px}
@@ -76,12 +76,22 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:8px 0;col
 table{border-collapse:collapse;width:100%;font-size:.94rem;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:6px 0;border-top:1px solid var(--linje)}td:first-child,th:first-child{text-align:left}
 .kilder{color:var(--dempet);font-size:.92rem}.kilder p+p{margin-top:8px}a{color:var(--gran2);text-underline-offset:3px}
 .laster{color:var(--dempet)}
+/* Fargegrupper: blå = boligen, kobber = salg, grønn = utregning, lilla = området */
+.bolig{--farge:#1f5a94;--tone:#e4eef8}.hist{--farge:#a5470f;--tone:#fbeadd}.regn{--farge:#1d6a56;--tone:#e2f0ea}.omrade{--farge:#6a3f8f;--tone:#efe7f6}
+.gruppe{background:var(--tone);padding:0 12px 16px;scroll-margin-top:46px}
+.gruppe>h2{background:var(--farge);color:#fff;margin:0 -12px 12px;padding:12px 24px}
+.gruppe section{background:#fff;border:0;border-radius:10px;padding:18px}.gruppe section+section{margin-top:12px}
+.gruppe h3,.gruppe a:not(.knapp),.gruppe summary{color:var(--farge)}
+.gruppe input[type=range]{accent-color:var(--farge)}
+.hopp{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(4,1fr)}
+.hopp button{border:0;border-radius:0;background:var(--farge);color:#fff;padding:0 4px;min-height:46px;font-size:.92rem}
+.hopp button:hover{filter:brightness(1.12)}.hopp button:focus-visible{outline-offset:-4px}
 /* Mobil: kart øverst, panel under */
 @media(max-width:859px){
   #kart{position:sticky;top:0;height:38vh;inset:auto}
   body.hjem #kart{height:46vh}
   #panel{border-radius:16px 16px 0 0;margin-top:-16px}
-  header,section{padding-left:18px;padding-right:18px}
+  header,section{padding-left:18px;padding-right:18px}.gruppe>h2{padding-left:18px}
   .leaflet-bottom{bottom:18px}
 }
 @media(max-width:430px){.salg{grid-template-columns:1fr 1fr 44px}.salg label:first-of-type{grid-column:1/-1}}
