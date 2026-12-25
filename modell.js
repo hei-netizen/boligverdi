@@ -44,7 +44,10 @@
     // b: {type, areal, standard, strok, snitt, indeks, forrige:{pris,tid}, salg:[{pris,areal,tid}]}
     const ut = [];
     if (!b.type || !(b.areal > 0)) return { modeller: ut, verdi: null };
-    if (b.snitt) ut.push({ id: 'snitt', vekt: 1, usikker: 0.25,
+    // krets: SSBs modell for nabolaget. Er den der, brukes den i stedet for kommunesnittet, og beliggenhet er alt med. grovt = arealet er anslått.
+    const ssb = b.krets && kretsverdi(b.krets, b.areal);
+    if (ssb) ut.push({ id: 'snitt', vekt: 1, usikker: b.grovt ? 0.25 : b.type === '01' ? 0.2 : 0.15, krets: true, verdi: ssb * (1 + (b.standard - 5) * PER_STANDARD) });
+    else if (b.snitt) ut.push({ id: 'snitt', vekt: 1, usikker: 0.25,
       verdi: b.snitt * b.areal * storrelse(b.areal, b.type) * (1 + (b.standard - 5) * PER_STANDARD) * (1 + b.strok) });
     if (b.forrige && b.forrige.pris > 0) {
       const f = faktor(b.indeks, b.forrige.tid);
@@ -82,11 +85,55 @@
     const [lav, hoy] = { '01': [60, 350], '02': [45, 220], '03': [30, 120] }[type];
     return Math.round(Math.min(hoy, Math.max(lav, m2)) / 5) * 5;
   }
-  // Hva kjøpet koster. Lånekravene er fra utlånsforskriften: lån opptil 90 % av verdien, samlet gjeld opptil fem ganger inntekten.
-  function kjop(pris, rente, ar = 30) {
-    const lan = pris * 0.9, avgift = pris * 0.025, r = rente / 1200, n = ar * 12;
-    return { pris, egenkapital: pris - lan, avgift, trenger: pris - lan + avgift, lan, inntekt: lan / 5, maned: rente > 0 ? lan * r / (1 - (1 + r) ** -n) : null };
+  // SSBs boligverdimodell (tabell 14737, Notat 2026/48), som Skatteetaten bruker. k: {konst, log, alder, krets, korr}
+  function kretsverdi(k, areal) {
+    if (!(areal > 0) || ![k.konst, k.log, k.alder, k.krets, k.korr].every(x => typeof x === 'number' && isFinite(x))) return null;
+    return Math.exp(k.konst + k.log * Math.log(areal) + k.alder + k.krets) * areal * k.korr;
   }
+  // Aldersgruppe i SSBs modell (1 = 0–9 år, 2 = 10–19, 3 = 20–34, 4 = 35+). Byggeåret er ikke åpent, så dette er et ANSLAG:
+  // bygg registrert løpende etter ca. 2007 har nummer som starter med 300 eller 301, eldre bygg ble masseregistrert.
+  function aldersgruppe(b) {
+    if (!b || b.sefrak || /masse|massiv/i.test(b.opprinnelse || '')) return '4';
+    return /^301\d{6}$/.test(b.nr) ? '1' : /^300\d{6}$/.test(b.nr) ? '2' : '4';
+  }
+  // Leiesone i SSB-tabell 09897. innb = innbyggere i tettstedet, null = ukjent. Bydel er ikke åpent tilgjengelig, så byer får snittet av sonene.
+  function leiesoner(k, innb) {
+    const by = { '0301': ['01.01', '01.02', '01.03', '01.04'], 4601: ['03.01', '03.02'], 5001: ['04.01', '04.02'], 1103: ['05.00'], 4204: ['06.00'], 5501: ['07.00'] }[k];
+    if (by) return by;
+    if (['3201', '3203', '3207', '3222', '3205', '3212'].includes(k)) return ['02.01'];
+    if (k.slice(0, 2) === '32') return ['02.02'];
+    return [innb >= 20000 ? '20.00' : innb >= 2000 ? '21.00' : '22.00'];
+  }
+  // Månedsleie: velger antall rom ut fra arealet og interpolerer mellom SSBs arealtrinn. tab: {'2.040': 9900, …}
+  const romtall = m2 => m2 <= 35 ? 1 : m2 <= 58 ? 2 : m2 <= 80 ? 3 : m2 <= 110 ? 4 : 5;
+  function leie(tab, areal) {
+    if (!tab || !(areal > 0)) return null;
+    const p = Object.entries(tab).filter(([k, v]) => k.startsWith(romtall(areal) + '.') && v > 0).map(([k, v]) => [+k.split('.')[1], v]).sort((a, b) => a[0] - b[0]);
+    if (!p.length) return null;
+    if (areal <= p[0][0]) return p[0][1];
+    for (let i = 1; i < p.length; i++) if (areal <= p[i][0]) { const [a, x] = p[i - 1], [b, y] = p[i]; return x + (y - x) * (areal - a) / (b - a); }
+    return p[p.length - 1][1];
+  }
+  // Utleieregnestykket. d: {pris, leie, areal, type, avgifter, skatt, ek, rente, ar}. avgifter = kommunale avgifter og skatt = eiendomsskatt, kr per år.
+  // Ledighet, vedlikehold og felleskostnader er SKJØNN. 22 % skatt på overskuddet. Dokumentavgift 2,5 %.
+  const LEDIG = 0.05, VEDLIKEHOLD = 150, FELLES = 50, SKATT = 0.22, DOKAVGIFT = 0.025;
+  function utleie(d) {
+    const ar = d.ar || 30, leieAr = d.leie * 12, ledig = leieAr * LEDIG, drift = d.type === '03' ? d.areal * FELLES * 12 : d.areal * VEDLIKEHOLD;
+    const avgifter = d.type === '03' ? 0 : d.avgifter || 0, eskatt = d.skatt || 0, netto = leieAr - ledig - drift - avgifter - eskatt;
+    const ek = d.pris * d.ek, lan = d.pris - ek, avgift = d.pris * DOKAVGIFT, ut = { leieAr, ledig, drift, avgifter, eskatt, netto, ek, lan, avgift, trenger: ek + avgift,
+      brutto: leieAr / d.pris, nettoAvk: netto / (d.pris + avgift) };
+    if (!(d.rente > 0)) return ut;
+    const r = d.rente / 1200, n = ar * 12, per = r / (1 - (1 + r) ** -n), termin = lan * per * 12;   // betaling per år
+    let rest = lan; for (let i = 0; i < 12; i++) rest = rest * (1 + r) - lan * per;
+    const avdrag = lan - rest, renter = termin - avdrag, skatt = Math.max(0, (netto - renter) * SKATT);
+    // Prisen der leien akkurat dekker renter, avdrag og skatt første år. Alt utenom netto leie er proporsjonalt med prisen.
+    const igjen = p => { const f = p / d.pris; return netto - termin * f - Math.max(0, (netto - renter * f) * SKATT); };
+    let lo = 0, hi = d.pris; if (netto > 0 && lan > 0) { while (igjen(hi) > 0 && hi < d.pris * 64) hi *= 2; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (igjen(m) > 0) lo = m; else hi = m; } }
+    return { ...ut, renter, avdrag, termin, inntektsskatt: skatt, igjen: netto - termin - skatt, makspris: netto > 0 && lan > 0 ? lo : null };
+  }
+  // jevnt: innenfor ±5 % av årsleien, altså for nær null til at anslagene kan skille. god: leien dekker alt.
+  // middels: avkastningen er minst like høy som renten, men avdragene må dekkes selv. svak: renten er høyere.
+  const vurder = (u, rente) => u.igjen === undefined ? null : Math.abs(u.igjen) <= u.leieAr * 0.05 ? 'jevnt' : u.igjen > 0 ? 'god' : u.nettoAvk * 100 >= rente ? 'middels' : 'svak';
   // Hvor ulik en nabobolig er. Lavere = likere. x: {meter, kode, enheter, tomt}
   function ulikhet(egen, x, type) {
     const forhold = (a, b) => a > 0 && b > 0 ? Math.abs(Math.log(a / b)) : 0.7;   // 0.7 ≈ dobbelt så stor, brukt når tall mangler
@@ -108,6 +155,6 @@
     }
     return inne;
   }
-  const M = { TYPER, TYPISK, etasjer, kjop, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
+  const M = { TYPER, TYPISK, etasjer, kretsverdi, aldersgruppe, leiesoner, leie, utleie, vurder, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Modell = M;
 })(this);

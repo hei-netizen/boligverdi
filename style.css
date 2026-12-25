@@ -101,7 +101,9 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:28px;height:28px
 .arealboks details{margin-top:4px}.arealboks details label{display:block;margin-top:4px}
 .storrad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.storrad div{background:var(--tone);border-radius:16px;padding:14px 16px}
 .storrad span{display:block;font-size:.94rem;color:var(--dempet)}.storrad b{font-size:1.45rem;line-height:1.2;letter-spacing:-.03em;color:var(--farge);white-space:nowrap}
-#kjopet dd{white-space:nowrap}
+#g-kjop dd{white-space:nowrap}#g-kjop .sum dt,#g-kjop .sum dd{font-weight:700;color:var(--blekk)}
+.dom{margin-top:14px;padding:16px 18px;border-radius:16px;border-left:6px solid;background:#fdebdc;border-color:#c9640f}.dom b{font-size:1.2rem;letter-spacing:-.02em}.dom p{margin-top:4px}
+.dom.jevnt{background:#eef3f1;border-color:#54665f}.dom.god{background:#dff2ea;border-color:#17705a}.dom.svak{background:#fde7ed;border-color:#b0264e}
 #d-salg .hode{display:flex;justify-content:space-between;gap:16px;font-weight:600;margin-top:8px}
 .hint{color:var(--dempet);font-size:.94rem;margin-top:7px}
 .varsel{background:var(--advarflate);color:var(--advar);padding:14px 16px;border-radius:14px;margin-top:16px;font-size:.96rem}

@@ -25,7 +25,19 @@ assert.equal(M.anslaAreal('03', '142', 61, { m2: 864, hoyde: 22 }), 70);
 assert.equal(M.anslaAreal('02', '121', 2, { m2: 131, hoyde: 5 }), 110);
 assert.equal(M.anslaAreal('01', '111', 1, { m2: 2000, hoyde: 5 }), 350);
 assert.equal(M.anslaAreal('01', '111', 1, null), null); assert.equal(M.anslaAreal('03', '322', 9, { m2: 300, hoyde: 15 }), null);
-const kj = M.kjop(4000000, 6); nær(kj.lan, 3600000); nær(kj.trenger, 500000); nær(kj.inntekt, 720000); nær(kj.maned, 21583.82, 1e-5); assert.equal(M.kjop(1e6, null).maned, null);
+// SSBs eget regneeksempel (Notat 2026/48): enebolig 175 m² -> 4 716 404 kr
+const ke = { konst: 13.052337, log: -0.503144, alder: -0.267334, krets: -0.004126, korr: 1.019713 };
+nær(M.kretsverdi(ke, 175), 4716404, 1e-5); assert.equal(M.kretsverdi({ ...ke, krets: null }, 175), null);
+nær(M.beregn({ ...g, krets: ke, areal: 175 }).verdi, 4716404, 1e-5); nær(M.beregn({ ...g, krets: { ...ke, korr: null } }).verdi, M.beregn(g).verdi);
+assert.deepEqual([{ nr: '301123456' }, { nr: '300123456' }, { nr: '167000000' }, { nr: '300123456', opprinnelse: 'Massivregistreringer' }, null].map(M.aldersgruppe), ['1', '2', '4', '4', '4']);
+assert.deepEqual(M.leiesoner('4003', 97240), ['20.00']); assert.deepEqual(M.leiesoner('3411', 5000), ['21.00']); assert.deepEqual(M.leiesoner('3411', 0), ['22.00']); assert.equal(M.leiesoner('0301', 1e6).length, 4); assert.deepEqual(M.leiesoner('3201', 1e6), ['02.01']); assert.deepEqual(M.leiesoner('3240', 1e6), ['02.02']);
+const lt = { '1.015': 7400, '1.020': 8000, '2.040': 10600, '2.050': 11200, '5.180': 19900 };
+nær(M.leie(lt, 45), 10900); nær(M.leie(lt, 10), 7400); nær(M.leie(lt, 300), 19900); assert.equal(M.leie(lt, 70), null); assert.equal(M.leie(null, 70), null);
+const ub = { pris: 4000000, leie: 15000, areal: 100, type: '01', avgifter: 15000, skatt: 4000, ek: 0.25, rente: 6 }, u = M.utleie(ub);
+nær(u.netto, 180000 - 9000 - 15000 - 15000 - 4000); nær(u.trenger, 1100000); nær(u.termin, 17986.52 * 12, 1e-5); nær(u.renter + u.avdrag, u.termin); nær(u.brutto, 0.045); nær(u.igjen, u.netto - u.termin - u.inntektsskatt);
+nær(M.utleie({ ...ub, pris: u.makspris }).igjen + 1e6, 1e6, 1e-5); assert(u.makspris < 4000000);   // på maksprisen går det i null
+assert.equal(M.vurder(u, 6), 'svak'); assert.equal(M.vurder(M.utleie({ ...ub, pris: u.makspris }), 6), 'jevnt'); assert.equal(M.vurder(M.utleie({ ...ub, leie: 40000 }), 6), 'god'); assert.equal(M.vurder(M.utleie({ ...ub, leie: 25500, ek: 0 }), 6), 'middels');
+assert.equal(M.vurder(M.utleie({ ...ub, rente: null }), null), null); assert.equal(M.utleie({ ...ub, leie: 1000 }).makspris, null); assert.equal(M.utleie({ ...ub, type: '03' }).avgifter, 0);
 const h = (v, n = 20) => Array(n).fill(v);
 assert.equal(M.etasjer(h(4), '01'), 1); assert.equal(M.etasjer(h(7), '01'), 2); assert.equal(M.etasjer(h(1), '01'), 0);
 assert.equal(M.etasjer([...h(4, 10), ...h(6, 10)], '01'), 1.5); assert.equal(M.etasjer([null, 5, 5], '01'), 0); assert.equal(M.etasjer(h(12), '03'), 4);
