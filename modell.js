@@ -64,6 +64,11 @@
     return { modeller: ut, verdi, lav: Math.min(verdi * (1 - u), ...ut.map(m => m.verdi)), hoy: Math.max(verdi * (1 + u), ...ut.map(m => m.verdi)) };
   }
 
+  // Hvor ulik en nabobolig er. Lavere = likere. x: {meter, kode, enheter, tomt}
+  function ulikhet(egen, x, type) {
+    const forhold = (a, b) => a > 0 && b > 0 ? Math.abs(Math.log(a / b)) : 0.7;   // 0.7 ≈ dobbelt så stor, brukt når tall mangler
+    return x.meter / 300 + (x.kode === egen.kode ? 0 : 0.5) + (type === '03' ? forhold(x.enheter, egen.enheter) * 0.5 : forhold(x.tomt, egen.tomt));
+  }
   // Areal i m² av GeoJSON-polygon (lon/lat), lokal plan tilnærming
   function polyareal(ringer) {
     const lat0 = ringer[0][0][1] * Math.PI / 180, mx = 111412.84 * Math.cos(lat0) - 93.5 * Math.cos(3 * lat0), my = 111132.92 - 559.82 * Math.cos(2 * lat0);
@@ -80,6 +85,6 @@
     }
     return inne;
   }
-  const M = { TYPER, TYPISK, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
+  const M = { TYPER, TYPISK, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Modell = M;
 })(this);

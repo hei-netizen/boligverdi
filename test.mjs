@@ -18,4 +18,6 @@ assert.equal(M.indeksregion('0301'), '001'); assert.equal(M.indeksregion('1144')
 // 0,001° x 0,001° ved 60°N ≈ 55,8 x 111,4 m
 nær(M.polyareal([[[10, 60], [10.001, 60], [10.001, 60.001], [10, 60.001], [10, 60]]]), 6216, 0.01);
 assert(M.iPolygon([10.0005, 60.0005], [[[10, 60], [10.001, 60], [10.001, 60.001], [10, 60.001], [10, 60]]]));
+const eg = { kode: '111', tomt: 800 }, nb = (o) => M.ulikhet(eg, { meter: 100, kode: '111', tomt: 800, ...o }, '01');
+assert(nb({}) < nb({ meter: 250 }) && nb({}) < nb({ kode: '112' }) && nb({}) < nb({ tomt: 1600 }) && nb({ tomt: 900 }) < nb({ tomt: undefined }));
 console.log('alle modelltester ok');

@@ -39,9 +39,9 @@ async function hentTomt(a) {
   const poly = f.flatMap(x => x.geometry.type === 'Polygon' ? [x.geometry.coordinates] : x.geometry.coordinates);
   return poly.length ? { geojson: { type: 'FeatureCollection', features: f }, poly, areal: poly.reduce((s, p) => s + M.polyareal(p), 0), delt: f.some(x => x.properties.teigmedflerematrikkelenheter) } : null;
 }
-async function hentBygg(a) {
-  const { lat, lon } = a.representasjonspunkt, crs = 'urn:ogc:def:crs:EPSG::4258', h = 0.0011, b = h / Math.cos(lat * Math.PI / 180);
-  const x = await hent(`https://wfs.geonorge.no/skwms1/wfs.matrikkelen-bygningspunkt?service=WFS&version=2.0.0&request=GetFeature&typeNames=app:Bygning&srsName=${crs}&bbox=${lat - h},${lon - b},${lat + h},${lon + b},${crs}&count=400`, {}, 'text');
+async function hentBygg(a, meter = 120, maks = 400) {
+  const { lat, lon } = a.representasjonspunkt, crs = 'urn:ogc:def:crs:EPSG::4258', h = meter / 111200, b = h / Math.cos(lat * Math.PI / 180);
+  const x = await hent(`https://wfs.geonorge.no/skwms1/wfs.matrikkelen-bygningspunkt?service=WFS&version=2.0.0&request=GetFeature&typeNames=app:Bygning&srsName=${crs}&bbox=${lat - h},${lon - b},${lat + h},${lon + b},${crs}&count=${maks}`, {}, 'text');
   const dok = new DOMParser().parseFromString(x, 'text/xml');
   if (dok.querySelector('parsererror')) throw new Error('Ugyldig svar');
   const t = (n, k) => n.getElementsByTagNameNS('*', k)[0]?.textContent.trim();
@@ -50,6 +50,24 @@ async function hentBygg(a) {
     return { nr: t(n, 'bygningsnummer'), kode: t(n, 'bygningstype'), status: t(n, 'bygningsstatus'), sefrak: t(n, 'harSefrakminne') === 'true', kultur: t(n, 'harKulturminne') === 'true',
       lat: p[0], lon: p[1], enheter: n.getElementsByTagNameNS('*', 'Bruksenhet').length, adr: new Set([...n.getElementsByTagNameNS('*', 'adresseId')].map(e => e.textContent.trim())) };
   }).filter(b => !/^(BR|BF|GR)$/.test(b.status));   // revet, brent eller flyttet
+}
+const avstand = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) * 111200;
+// Boliger av samme type nær adressen. Utvider søket til det er nok å sammenligne med.
+async function hentNaboer(a, type, egen) {
+  const p = a.representasjonspunkt; let ut = [];
+  for (const meter of [200, 800, 2500]) {
+    const [bygg, adr] = await Promise.all([hentBygg(a, meter, 2000), hent(`${ADR}punktsok?lat=${p.lat}&lon=${p.lon}&radius=${meter}&treffPerSide=1000`)]);
+    const paId = new Map(adr.adresser.map(x => [String(x.adresseid), x]));
+    ut = bygg.filter(b => M.boligtype(b.kode) === type && b.nr !== egen.nr && !b.adr.has(String(a.adresseid))).flatMap(b => {
+      const x = [...b.adr].map(i => paId.get(i)).filter(Boolean).sort((q, w) => avstand(p, q.representasjonspunkt) - avstand(p, w.representasjonspunkt))[0];
+      return x ? [{ a: x, kode: b.kode, enheter: b.enheter, meter: avstand(p, x.representasjonspunkt) }] : [];
+    }).sort((x, y) => x.meter - y.meter);
+    const sett = new Set(); ut = ut.filter(x => !sett.has(x.a.adresseid) && sett.add(x.a.adresseid));
+    if (ut.length >= 8) break;
+  }
+  if (type === '03') ut = ut.slice(0, 40);
+  else { ut = ut.slice(0, 14); await Promise.all(ut.map(async x => { const t = await hentTomt(x.a).catch(() => null); if (t && !t.delt) x.tomt = t.areal; })); }
+  return ut.sort((x, y) => M.ulikhet(egen, x, type) - M.ulikhet(egen, y, type)).slice(0, 8).sort((x, y) => x.meter - y.meter);
 }
 const SSB = 'https://data.ssb.no/api/pxwebapi/v2/tables/';
 const par = o => Object.entries(o).map(([k, v]) => `valueCodes%5B${k}%5D=${v}`).join('&');
@@ -205,22 +223,48 @@ function tegnRamme() {
   <section><h2>Eiendommen</h2><div id="fakta"><p class="hint laster">Henter fra matrikkelen …</p></div></section>
   <section><h2>Naturfare</h2><div id="fare"><p class="hint laster">Sjekker NVEs kart …</p></div></section>
   <section><h2>Prisutvikling</h2><div id="utvikling"><p class="hint laster">Venter på boligtype …</p></div></section>
+  <section id="nabodel"><h2>Sammenlignbare boliger i nærområdet</h2><div id="naboer"><p class="hint">Venter på boligtype …</p></div></section>
   <section class="kilder"><p>Verdien er et grovt anslag og ikke en takst eller e-takst. Kvadratmeterpriser og indeks er fra <a href="https://www.ssb.no/bpi" target="_blank" rel="noopener">SSB</a>. Justeringene for størrelse, standard og beliggenhet, og spennet rundt verdien, er skjønn.</p><p>Adresser, tomt og bygninger er fra Kartverket, faresoner fra NVE. Eier og heftelser finner du hos <a href="https://seeiendom.kartverket.no/" target="_blank" rel="noopener">Se eiendom</a>.</p><p>Det du skriver inn, lagres bare i denne nettleseren.</p></section>`;
   for (const k of ['areal', 'standard', 'strok', 'forrigePris', 'forrigeTid']) $('#' + k)?.addEventListener('input', e => { inn[k] = e.target.value; lagre(); regn(); });
   $('#type').addEventListener('input', e => { inn.type = e.target.value; B.brukerType = !!inn.type; lagre(); velgType(); });
   $('#forrigePris').addEventListener('change', e => { const n = nr(e.target.value); if (n) e.target.value = inn.forrigePris = tall(n); lagre(); });
   $('#leggtil').addEventListener('click', () => { inn.salg.push({ pris: '', areal: '', tid: '' }); tegnSalg(); $('#salgliste').lastElementChild.querySelector('input').focus(); });
+  const b = B;
+  new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); b.naboSynlig = true; if (B === b) visNaboer(); } }, { rootMargin: '500px' }).observe($('#nabodel'));
   tegnSalg(); velgType();
+}
+async function visNaboer() {
+  const b = B, type = b.inn.type, el = $('#naboer');
+  if (!b.naboSynlig || !b.byggKlar) return;
+  if (!type) { b.naboLag?.clearLayers(); el.innerHTML = '<p class="hint">Velg boligtype for å se lignende boliger.</p>'; return; }
+  el.innerHTML = '<p class="hint laster">Finner lignende boliger …</p>';
+  const egen = { nr: b.bygg?.nr, kode: b.bygg?.kode, enheter: b.bygg?.enheter, tomt: b.tomt && !b.tomt.delt ? b.tomt.areal : undefined };
+  let l; try { l = await enGang('n' + b.a.adresseid + type, () => hentNaboer(b.a, type, egen)); }
+  catch { if (B === b && b.inn.type === type) el.innerHTML = '<p class="hint">Fikk ikke svar fra Kartverket. Last siden på nytt for å prøve igjen.</p>'; return; }
+  if (B !== b || b.inn.type !== type) return;
+  b.naboLag?.clearLayers(); b.naboLag = L.layerGroup().addTo(lag);
+  if (!l.length) { el.innerHTML = '<p class="hint">Fant ingen boliger av samme type i nærheten.</p>'; return; }
+  el.innerHTML = `<p class="hint">Valgt ut fra type, avstand og ${type === '03' ? 'antall enheter i bygget' : 'tomtestørrelse'}. Salgspriser er ikke åpne data. Vet du hva en av dem ble solgt for, kan du legge det inn i utregningen.</p>
+  <ul class="naboer">${l.map((x, i) => `<li><div><a href="${esc(lenke(x.a))}" data-i="${i}">${esc(x.a.adressetekst)}</a><small>${esc(byggnavn(x))}</small><small>${[x.meter < 1000 ? `${Math.max(10, Math.round(x.meter / 10) * 10)} m unna` : `${(x.meter / 1000).toFixed(1).replace('.', ',')} km unna`, type === '03' ? (x.enheter ? `${x.enheter} ${x.enheter === 1 ? 'enhet' : 'enheter'} i bygget` : '') : x.tomt ? `tomt ${tall(x.tomt)} m²` : ''].filter(Boolean).join(', ')}</small></div><button type="button" data-i="${i}" aria-label="Legg inn salgspris for ${esc(x.a.adressetekst)}">Legg inn pris</button></li>`).join('')}</ul>`;
+  l.forEach(x => L.circleMarker([x.a.representasjonspunkt.lat, x.a.representasjonspunkt.lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#12372f', fillOpacity: 1, bubblingMouseEvents: false }).bindTooltip(esc(x.a.adressetekst)).on('click', () => apne(x.a)).addTo(b.naboLag));
+  el.onclick = e => {
+    const t = e.target.closest('[data-i]'); if (!t || e.metaKey || e.ctrlKey) return;
+    const x = l[t.dataset.i]; e.preventDefault();
+    if (t.tagName === 'A') return apne(x.a);
+    let i = b.inn.salg.findIndex(s => s.navn === x.a.adressetekst);
+    if (i < 0) { i = b.inn.salg.push({ navn: x.a.adressetekst, pris: '', areal: '', tid: '' }) - 1; lagre(); tegnSalg(); }
+    const rad = $('#salgliste').children[i]; rad.scrollIntoView({ block: 'center' }); rad.querySelector('input').focus({ preventScroll: true });
+  };
 }
 const lagre = () => lager.skriv(B.id, { ...B.inn, type: B.brukerType ? B.inn.type : '' });
 function tegnSalg() {
   const { inn } = B, el = $('#salgliste');
-  el.innerHTML = inn.salg.map((s, i) => `<div class="salg" data-i="${i}"><label><span>Pris (kr)</span><input data-k="pris" inputmode="numeric" value="${esc(s.pris)}"></label><label><span>Areal (m²)</span><input data-k="areal" inputmode="decimal" value="${esc(s.areal)}"></label><label><span>Solgt</span><select data-k="tid">${tidvalg(s.tid)}</select></label><button type="button" class="fjern" aria-label="Fjern salg ${i + 1}">×</button></div>`).join('');
+  el.innerHTML = inn.salg.map((s, i) => `<div class="salg" data-i="${i}">${s.navn ? `<b class="navn">${esc(s.navn)}</b>` : ''}<label><span>Pris (kr)</span><input data-k="pris" inputmode="numeric" value="${esc(s.pris)}"></label><label><span>Areal (m²)</span><input data-k="areal" inputmode="decimal" value="${esc(s.areal)}"></label><label><span>Solgt</span><select data-k="tid">${tidvalg(s.tid)}</select></label><button type="button" class="fjern" aria-label="Fjern salg ${i + 1}">×</button></div>`).join('');
   el.oninput = e => { inn.salg[e.target.closest('.salg').dataset.i][e.target.dataset.k] = e.target.value; lagre(); regn(); };
   el.onclick = e => { if (e.target.closest('.fjern')) { inn.salg.splice(e.target.closest('.salg').dataset.i, 1); lagre(); tegnSalg(); regn(); } };
 }
 async function velgType() {
-  const b = B, t = b.inn.type; b.indeks = null; regn(); if (!t) return;
+  const b = B, t = b.inn.type; b.indeks = null; regn(); visNaboer(); if (!t) return;
   try { const i = await hentIndeks(M.indeksregion(b.a.kommunenummer), t); if (B !== b || b.inn.type !== t) return; b.indeks = i; tegnGraf(i, t); regn(); }
   catch { if (B === b && b.inn.type === t) $('#utvikling').innerHTML = '<p class="hint">Fikk ikke hentet prisindeksen fra SSB. Last siden på nytt for å prøve igjen.</p>'; }
 }

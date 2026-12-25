@@ -54,6 +54,9 @@ button{cursor:pointer;border:1px solid #93a59e;background:#fff;border-radius:8px
 button:hover{background:var(--felt)}
 .fjern{padding:0;border-color:transparent;font-size:1.3rem;font-weight:400;height:46px}
 .leggtil{margin-top:12px}
+.salg .navn{grid-column:1/-1;margin-top:6px}
+.naboer{list-style:none;margin-top:10px}.naboer li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--linje)}
+.naboer a{font-weight:600}.naboer small{display:block;color:var(--dempet);font-size:.92rem}.naboer button{flex:none;font-size:.92rem;padding:0 12px}
 dl{margin-top:10px}
 dl div{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-top:1px solid var(--linje)}dl div:first-child{border:0}
 dt{color:var(--dempet)}dd{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
@@ -75,7 +78,7 @@ table{border-collapse:collapse;width:100%;font-size:.94rem;font-variant-numeric:
   header,section{padding-left:18px;padding-right:18px}
   .leaflet-bottom{bottom:18px}
 }
-@media(max-width:430px){.salg{grid-template-columns:1fr 1fr 44px}.salg label:first-child{grid-column:1/-1}}
+@media(max-width:430px){.salg{grid-template-columns:1fr 1fr 44px}.salg label:first-of-type{grid-column:1/-1}}
 @media(min-width:860px){
   #kart{left:480px}
   #panel{width:480px;min-height:100%;box-shadow:0 0 28px #13241f2e}
