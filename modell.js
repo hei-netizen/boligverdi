@@ -82,6 +82,11 @@
     const [lav, hoy] = { '01': [60, 350], '02': [45, 220], '03': [30, 120] }[type];
     return Math.round(Math.min(hoy, Math.max(lav, m2)) / 5) * 5;
   }
+  // Hva kjøpet koster. Lånekravene er fra utlånsforskriften: lån opptil 90 % av verdien, samlet gjeld opptil fem ganger inntekten.
+  function kjop(pris, rente, ar = 30) {
+    const lan = pris * 0.9, avgift = pris * 0.025, r = rente / 1200, n = ar * 12;
+    return { pris, egenkapital: pris - lan, avgift, trenger: pris - lan + avgift, lan, inntekt: lan / 5, maned: rente > 0 ? lan * r / (1 - (1 + r) ** -n) : null };
+  }
   // Hvor ulik en nabobolig er. Lavere = likere. x: {meter, kode, enheter, tomt}
   function ulikhet(egen, x, type) {
     const forhold = (a, b) => a > 0 && b > 0 ? Math.abs(Math.log(a / b)) : 0.7;   // 0.7 ≈ dobbelt så stor, brukt når tall mangler
@@ -103,6 +108,6 @@
     }
     return inne;
   }
-  const M = { TYPER, TYPISK, etasjer, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
+  const M = { TYPER, TYPISK, etasjer, kjop, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Modell = M;
 })(this);

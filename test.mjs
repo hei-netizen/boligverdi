@@ -25,6 +25,7 @@ assert.equal(M.anslaAreal('03', '142', 61, { m2: 864, hoyde: 22 }), 70);
 assert.equal(M.anslaAreal('02', '121', 2, { m2: 131, hoyde: 5 }), 110);
 assert.equal(M.anslaAreal('01', '111', 1, { m2: 2000, hoyde: 5 }), 350);
 assert.equal(M.anslaAreal('01', '111', 1, null), null); assert.equal(M.anslaAreal('03', '322', 9, { m2: 300, hoyde: 15 }), null);
+const kj = M.kjop(4000000, 6); nær(kj.lan, 3600000); nær(kj.trenger, 500000); nær(kj.inntekt, 720000); nær(kj.maned, 21583.82, 1e-5); assert.equal(M.kjop(1e6, null).maned, null);
 const h = (v, n = 20) => Array(n).fill(v);
 assert.equal(M.etasjer(h(4), '01'), 1); assert.equal(M.etasjer(h(7), '01'), 2); assert.equal(M.etasjer(h(1), '01'), 0);
 assert.equal(M.etasjer([...h(4, 10), ...h(6, 10)], '01'), 1.5); assert.equal(M.etasjer([null, 5, 5], '01'), 0); assert.equal(M.etasjer(h(12), '03'), 4);
