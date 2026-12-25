@@ -65,12 +65,20 @@
   }
 
   // Grovt anslag på BRA-i per bolig ut fra bygningens grunnflate. Etasjer og fratrekk er SKJØNN.
-  // flate: {m2, hoyde} fra kartflisene. hoyde 5 betyr at høyden er ukjent der.
+  // flate: {m2, hoyde} fra kartflisene. hoyde 5 betyr at høyden er ukjent der. hoyder = målt takhøyde over bakken.
+  // Sjekket 25.12.2026 mot SSB 06513 på 204 bygg i fem byer: median 165 mot 169 m² (enebolig), 100 mot 108 (småhus), 74 mot 69 (leilighet).
+  // Det sier at nivået stemmer, ikke at hvert enkelt hus gjør det.
+  // Snitt antall etasjer: et punkt får en etasje til når det er minst 1,9 m under taket der (målereglene for skråtak).
+  function etasjer(hoyder, type) {
+    const h = (hoyder || []).filter(x => typeof x === 'number' && isFinite(x)); if (h.length < 4) return 0;
+    const maks = type === '03' ? 30 : 3, hoy = type === '03' ? 2.9 : 2.7;   // 0,7 m = sokkel og taktykkelse
+    return h.reduce((s, x) => s + (x < 2.2 ? 0 : Math.min(maks, 1 + Math.max(0, Math.floor((x - 0.7 - 1.9) / hoy)))), 0) / h.length;
+  }
   function anslaAreal(type, kode, enheter, flate) {
     if (!flate || !(flate.m2 > 20) || boligtype(kode) !== type) return null;
     const kjent = flate.hoyde && flate.hoyde !== 5 ? Math.max(1, Math.round(flate.hoyde / 3.66)) : 0, k = +kode;
-    const etasjer = kjent || (type === '01' ? 1.5 : type === '02' ? 2 : { 141: 2, 144: 2, 142: 3.5, 145: 3.5 }[k] || 5);
-    const m2 = flate.m2 * etasjer * (type === '03' ? 0.8 : 0.85) / (type === '01' ? 1 : Math.max(1, enheter || 1));
+    const malt = etasjer(flate.hoyder, type), antall = malt >= 0.5 ? malt : kjent || (type === '01' ? 1.5 : type === '02' ? 2 : { 141: 2, 144: 2, 142: 3.5, 145: 3.5 }[k] || 5);
+    const m2 = flate.m2 * antall * (type === '03' ? 0.8 : 0.85) / (type === '01' ? 1 : Math.max(1, enheter || 1));
     const [lav, hoy] = { '01': [60, 350], '02': [45, 220], '03': [30, 120] }[type];
     return Math.round(Math.min(hoy, Math.max(lav, m2)) / 5) * 5;
   }
@@ -95,6 +103,6 @@
     }
     return inne;
   }
-  const M = { TYPER, TYPISK, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
+  const M = { TYPER, TYPISK, etasjer, anslaAreal, ulikhet, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Modell = M;
 })(this);

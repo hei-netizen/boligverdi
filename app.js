@@ -51,13 +51,20 @@ async function hentBygg(a, meter = 120, maks = 400) {
       lat: p[0], lon: p[1], enheter: n.getElementsByTagNameNS('*', 'Bruksenhet').length, adr: new Set([...n.getElementsByTagNameNS('*', 'adresseId')].map(e => e.textContent.trim())) };
   }).filter(b => !/^(BR|BF|GR)$/.test(b.status));   // revet, brent eller flyttet
 }
-// Bygningens grunnflate fra åpne kartfliser (OpenStreetMap). null = ikke funnet.
+// Bygningens grunnflate fra åpne kartfliser (OpenStreetMap) og takhøyde fra Kartverkets lasermålinger. null = ikke funnet.
 async function hentFlate(b) {
   try {
     const mal = await enGang('fliser', async () => (await hent('https://tiles.openfreemap.org/planet')).tiles[0]), f = Fliser.flis(b.lat, b.lon);
     const url = mal.replace('{z}', Fliser.Z).replace('{x}', f.x).replace('{y}', f.y);
-    return Fliser.finn(await enGang(url, async () => Fliser.bygninger(await hent(url, {}, 'arrayBuffer'))), b.lat, b.lon);
+    const flate = Fliser.finn(await enGang(url, async () => Fliser.bygninger(await hent(url, {}, 'arrayBuffer'))), b.lat, b.lon);
+    if (flate?.punkter.length) flate.hoyder = await enGang('h' + b.nr, () => hentHoyder(flate.punkter)).catch(() => null);
+    return flate;
   } catch { return null; }
+}
+// Takets høyde over bakken i hvert punkt: overflatemodell minus terrengmodell
+async function hentHoyder(punkter) {
+  const [tak, bakke] = await Promise.all(['dom1', 'dtm1'].map(k => hent(`https://ws.geonorge.no/hoydedata/v1/datakilder/${k}/punkt?koordsys=4258&geojson=false&punkter=${encodeURIComponent(JSON.stringify(punkter))}`)));
+  return tak.punkter.map((p, i) => { const g = bakke.punkter[i]?.z; return typeof p.z === 'number' && typeof g === 'number' ? p.z - g : null; });
 }
 const avstand = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) * 111200;
 // Boliger av samme type nær adressen. Utvider søket til det er nok å sammenligne med.
@@ -227,8 +234,9 @@ function tegnRamme() {
   <div class="gruppe bolig" id="g-bolig"><h2>Boligen</h2>
   <section><h3>Om boligen</h3>
     <div class="felter">
-      <label><span>Boligtype</span><select id="type"><option value="">Velg type</option>${Object.entries(M.TYPER).map(([k, v]) => `<option value="${k}"${k === inn.type ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label><span>Areal, BRA-i <em>(m²)</em></span><input id="areal" inputmode="decimal" value="${esc(inn.areal)}" placeholder="Skriv areal"></label>
+      <label class="hel"><span>Boligtype</span><select id="type"><option value="">Velg type</option>${Object.entries(M.TYPER).map(([k, v]) => `<option value="${k}"${k === inn.type ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="hel arealboks"><span class="lab">Areal</span><b id="arealtall">Finner arealet …</b><p class="hint" id="arealhint"></p>
+        <details${inn.areal ? ' open' : ''}><summary>Vet du nøyaktig areal?</summary><label><span>Areal, BRA-i <em>(m², valgfritt)</em></span><input id="areal" inputmode="decimal" value="${esc(inn.areal)}"></label></details></div>
       <label class="hel"><span>Standard: <em id="stdtekst"></em></span><input id="standard" type="range" min="1" max="10" value="${+inn.standard}"></label>
       <label class="hel"><span>Beliggenhet i kommunen</span><select id="strok">${[[-.2, 'Mye rimeligere enn snittet (−20 %)'], [-.1, 'Litt rimeligere enn snittet (−10 %)'], [0, 'Som snittet i kommunen'], [.1, 'Litt dyrere enn snittet (+10 %)'], [.2, 'Mye dyrere enn snittet (+20 %)'], [.35, 'Blant de dyreste strøkene (+35 %)']].map(([v, t]) => `<option value="${v}"${v === +inn.strok ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div><div id="typevarsel"></div></section>
@@ -257,7 +265,7 @@ function tegnRamme() {
   <section><h3>Naturfare</h3><div id="fare"><p class="hint laster">Sjekker NVEs kart …</p></div></section>
   <section id="nabodel"><h3>Sammenlignbare boliger i nærområdet</h3><div id="naboer"><p class="hint">Venter på boligtype …</p></div></section>
   </div>
-  <section class="kilder"><p>Verdien er et grovt anslag og ikke en takst eller e-takst. Kvadratmeterpriser og indeks er fra <a href="https://www.ssb.no/bpi" target="_blank" rel="noopener">SSB</a>. Justeringene for størrelse, standard og beliggenhet, og spennet rundt verdien, er skjønn.</p><p>Adresser, tomt og bygninger er fra Kartverket, faresoner fra NVE. Grunnflaten på bygninger er fra <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, via OpenFreeMap og OpenMapTiles. Annonser og tinglyste salg åpnes hos Eiendomssjekk og FINN, som er egne tjenester. Eier og heftelser finner du hos <a href="https://seeiendom.kartverket.no/" target="_blank" rel="noopener">Se eiendom</a>.</p><p>Det du skriver inn, lagres bare i denne nettleseren.</p></section>`;
+  <section class="kilder"><p>Verdien er et grovt anslag og ikke en takst eller e-takst. Kvadratmeterpriser og indeks er fra <a href="https://www.ssb.no/bpi" target="_blank" rel="noopener">SSB</a>. Justeringene for størrelse, standard og beliggenhet, og spennet rundt verdien, er skjønn.</p><p>Adresser, tomt og bygninger er fra Kartverket, faresoner fra NVE. Takhøyden er fra Kartverkets lasermålinger. Grunnflaten på bygninger er fra <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, via OpenFreeMap og OpenMapTiles. Annonser og tinglyste salg åpnes hos Eiendomssjekk og FINN, som er egne tjenester. Eier og heftelser finner du hos <a href="https://seeiendom.kartverket.no/" target="_blank" rel="noopener">Se eiendom</a>.</p><p>Det du skriver inn, lagres bare i denne nettleseren.</p></section>`;
   for (const k of ['areal', 'standard', 'strok', 'forrigePris', 'forrigeTid', 'annonse', 'annonsePris', 'annonseTid']) $('#' + k)?.addEventListener('input', e => { inn[k] = e.target.value; lagre(); regn(); });
   $('#type').addEventListener('input', e => { inn.type = e.target.value; B.brukerType = !!inn.type; lagre(); velgType(); });
   for (const k of ['forrigePris', 'annonsePris']) $('#' + k).addEventListener('change', e => { const n = nr(e.target.value); if (n) e.target.value = inn[k] = tall(n); lagre(); });
@@ -307,8 +315,11 @@ function regn() {
   const { inn, priser, indeks } = B, type = inn.type, p = priser[type];
   const oppgitt = nr(inn.areal), anslag = B.bygg && M.anslaAreal(type, B.bygg.kode, B.bygg.enheter, B.flate), areal = oppgitt > 0 ? oppgitt : anslag || M.TYPISK[type], std = +inn.standard;
   $('#stdtekst').textContent = `${std} av 10, ${std <= 2 ? 'må totalrenoveres' : std <= 4 ? 'trenger oppussing' : std <= 6 ? 'normal' : std <= 8 ? 'pusset opp' : 'som ny'}`;
-  if (type) $('#areal').placeholder = anslag ? `Anslått ${anslag}` : `Typisk ${M.TYPISK[type]}`;
-  const r = M.beregn({ type, areal, standard: std, strok: +inn.strok, snitt: p?.pris, indeks: indeks?.rader || [], forrige: { pris: nr(inn.forrigePris), tid: inn.forrigeTid }, salg: inn.salg.map(s => ({ pris: nr(s.pris), areal: nr(s.areal), tid: s.tid })) });
+  const malt = anslag && M.etasjer(B.flate.hoyder, type) >= 0.5, venter = !(oppgitt > 0) && !B.byggKlar, snittlig = type === '03' ? ' Tallet er snittet per leilighet i bygget, for vi vet ikke hvilken leilighet det gjelder.' : '';
+  $('#arealtall').textContent = oppgitt > 0 ? `${tall(oppgitt)} m²` : venter ? 'Finner arealet …' : type ? `Ca. ${areal} m²` : 'Velg boligtype først';
+  $('#arealhint').textContent = oppgitt > 0 ? `Lagt inn av deg.${anslag ? ` Tøm feltet for å bruke anslaget vårt på ${anslag} m².` : ''}` : venter || !type ? ''
+    : anslag ? `Regnet ut fra bygningens grunnflate${malt ? ' og målt takhøyde' : ''}.${snittlig || ' Kjeller er ikke med.'}` : 'Fant ikke bygningen i kartet, så dette er et typisk areal for boligtypen.';
+  const r = M.beregn({ type: venter ? '' : type, areal, standard: std, strok: +inn.strok, snitt: p?.pris, indeks: indeks?.rader || [], forrige: { pris: nr(inn.forrigePris), tid: inn.forrigeTid }, salg: inn.salg.map(s => ({ pris: nr(s.pris), areal: nr(s.areal), tid: s.tid })) });
   const mod = Object.fromEntries(r.modeller.map(m => [m.id, m]));
   for (const k of ['snitt', 'forrige', 'salg']) $('#m-' + k).innerHTML = mod[k] ? kr(mod[k].verdi) : '<span class="tom">Ikke med</span>';
   $('#h-snitt').textContent = p ? `${tall(p.pris)} kr per m² i ${p.navn} for denne boligtypen. Snitt av ${tall(p.antall)} salg fra ${kvartal(p.fra)} til ${kvartal(p.til)}.${p.niva !== 'kommune' ? ' Kommunen har for få salg til at SSB publiserer egne tall, så anslaget er ekstra usikkert.' : ''}`
@@ -340,12 +351,12 @@ function regn() {
   });
   const v = $('#verdi');
   if (!r.verdi) {
-    v.innerHTML = `<p>Anslått verdi</p><p class="mangler">${!type ? (B.byggKlar ? 'Velg boligtype under for å se et anslag.' : 'Henter boligen …') : B.prisFeil ? 'Fikk ikke hentet priser fra SSB.' : 'Regner ut …'}</p>`;
+    v.innerHTML = `<p>Anslått verdi</p><p class="mangler">${!type || venter ? (B.byggKlar ? 'Velg boligtype under for å se et anslag.' : 'Henter boligen …') : B.prisFeil ? 'Fikk ikke hentet priser fra SSB.' : 'Regner ut …'}</p>`;
   } else {
     const pos = Math.min(98, Math.max(2, (r.verdi - r.lav) / (r.hoy - r.lav) * 100));
     v.innerHTML = `<p>Anslått verdi</p><div class="tall">${kr(r.verdi)}</div><p>${tall(r.verdi / areal)} kr per m²</p>${harSolgt ? `<p>Sist solgt for ${solgtTekst}</p>` : ''}
     <div class="spenn"><i style="left:${pos}%"></i></div><div class="ender"><span>${kr(r.lav)}</span><span>${kr(r.hoy)}</span></div>
-    ${oppgitt > 0 ? (r.modeller.length === 1 && mod.snitt ? '<p class="merk">Bygger bare på snittprisen i kommunen. Legg inn hva boligen sist ble solgt for, så blir anslaget bedre.</p>' : '') : `<p class="merk">Regnet med ${areal} m², ${anslag ? `anslått ut fra bygningens grunnflate${type === '03' ? ' og antall enheter' : ''}` : 'som er et typisk areal'}. Skriv inn riktig areal under.</p>`}`;
+    ${oppgitt > 0 ? (r.modeller.length === 1 && mod.snitt ? '<p class="merk">Bygger bare på snittprisen i kommunen. Legg inn hva boligen sist ble solgt for, så blir anslaget bedre.</p>' : '') : `<p class="merk">Regnet med ${areal} m², ${anslag ? `anslått ut fra bygningens størrelse${type === '03' ? ' og antall enheter' : ''}` : 'som er et typisk areal'}.</p>`}`;
   }
   const ikke = B.byggKlar && B.bygg && !M.boligtype(B.bygg.kode);
   $('#typevarsel').innerHTML = ikke ? `<p class="varsel">Bygget er registrert som «${esc(byggnavn(B.bygg).toLowerCase())}». ${+B.bygg.kode >= 200 ? 'Gjelder det en bolig i bygget, velger du boligtype selv.' : 'Prisene gjelder vanlige boliger, så anslaget passer dårlig her.'}</p>` : '';
@@ -359,7 +370,7 @@ function tegnFakta(byggFeil, tomtFeil) {
   ${rad('Bygninger på tomta', B.antallBygg || '')}
   ${rad('Kulturminne', bygg && (bygg.kultur ? 'Registrert kulturminne' : bygg.sefrak ? 'Registrert i SEFRAK (eldre bygning)' : 'Ikke registrert'))}
   ${rad('Gårds- og bruksnummer', `${a.gardsnummer}/${a.bruksnummer}${a.festenummer ? '/' + a.festenummer : ''}`)}${rad('Kommunenummer', esc(a.kommunenummer))}${rad('Bygningsnummer', bygg && esc(bygg.nr))}</dl>
-  <p class="hint">Byggeår, areal og eier ligger ikke i de åpne registrene.${tomt ? ' Tomtearealet er regnet ut fra grensene i kartet og kan avvike fra målebrevet.' : ''}</p>`;
+  <p class="hint">Byggeår, registrert boligareal og eier ligger ikke i de åpne registrene.${tomt ? ' Tomtearealet er regnet ut fra grensene i kartet og kan avvike fra målebrevet.' : ''}</p>`;
 }
 const IKON = { ja: '<path d="M11 3 20 19H2z"/><path d="M11 9v4M11 16v.1"/>', nei: '<circle cx="11" cy="11" r="8.5"/><path d="m7 11 3 3 5-6"/>', ukjent: '<circle cx="11" cy="11" r="8.5"/><path d="M7.5 11h7"/>' };
 function tegnFare(f) {

@@ -45,11 +45,21 @@
   const Z = 14;
   const flis = (lat, lon) => { const n = 2 ** Z, x = (lon + 180) / 360 * n, s = Math.asinh(Math.tan(lat * Math.PI / 180)), y = (1 - s / Math.PI) / 2 * n; return { x: Math.floor(x), y: Math.floor(y), px: x % 1, py: y % 1 }; };
   const inne = ([x, y], ringer) => { let i = false; for (const r of ringer) for (let a = 0, b = r.length - 1; a < r.length; b = a++) { const [p, q] = r[a], [s, t] = r[b]; if ((q > y) !== (t > y) && x < (s - p) * (y - q) / (t - q) + p) i = !i; } return i; };
-  // Bygningen som punktet ligger i -> {m2, hoyde} eller null
+  // Jevnt rutenett av punkter inne i bygningen, som [lon, lat]. Høyde-API-et tar maks 50 om gangen.
+  function rutenett(ringer, f, utstrekning, maks = 50) {
+    const xs = ringer[0].map(p => p[0]), ys = ringer[0].map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), n = 2 ** Z;
+    if (!(x1 > x0 && y1 > y0)) return [];
+    for (let d = Math.sqrt((x1 - x0) * (y1 - y0) / maks); ; d *= 1.07) {
+      const l = [];
+      for (let x = x0 + d / 2; x < x1; x += d) for (let y = y0 + d / 2; y < y1; y += d) if (inne([x, y], ringer)) l.push([x, y]);
+      if (l.length <= maks) return l.map(([x, y]) => [+((f.x + x / utstrekning) / n * 360 - 180).toFixed(7), +(Math.atan(Math.sinh(Math.PI * (1 - 2 * (f.y + y / utstrekning) / n))) * 180 / Math.PI).toFixed(7)]);
+    }
+  }
+  // Bygningen som punktet ligger i -> {m2, hoyde, punkter} eller null
   function finn({ bygg, utstrekning }, lat, lon) {
     const f = flis(lat, lon), p = [f.px * utstrekning, f.py * utstrekning], m = 40075016.686 * Math.cos(lat * Math.PI / 180) / 2 ** Z / utstrekning;
     const b = bygg.find(b => inne(p, b.ringer)); if (!b) return null;
-    return { m2: b.ringer.reduce((s, r, i) => s + (i ? -1 : 1) * Math.abs(flate(r)), 0) * m * m, hoyde: b.hoyde };
+    return { m2: b.ringer.reduce((s, r, i) => s + (i ? -1 : 1) * Math.abs(flate(r)), 0) * m * m, hoyde: b.hoyde, punkter: rutenett(b.ringer, f, utstrekning) };
   }
   const M = { bygninger, finn, flis, Z };
   if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Fliser = M;

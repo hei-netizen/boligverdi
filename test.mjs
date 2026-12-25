@@ -25,4 +25,12 @@ assert.equal(M.anslaAreal('03', '142', 61, { m2: 864, hoyde: 22 }), 70);
 assert.equal(M.anslaAreal('02', '121', 2, { m2: 131, hoyde: 5 }), 110);
 assert.equal(M.anslaAreal('01', '111', 1, { m2: 2000, hoyde: 5 }), 350);
 assert.equal(M.anslaAreal('01', '111', 1, null), null); assert.equal(M.anslaAreal('03', '322', 9, { m2: 300, hoyde: 15 }), null);
+const h = (v, n = 20) => Array(n).fill(v);
+assert.equal(M.etasjer(h(4), '01'), 1); assert.equal(M.etasjer(h(7), '01'), 2); assert.equal(M.etasjer(h(1), '01'), 0);
+assert.equal(M.etasjer([...h(4, 10), ...h(6, 10)], '01'), 1.5); assert.equal(M.etasjer([null, 5, 5], '01'), 0); assert.equal(M.etasjer(h(12), '03'), 4);
+assert.equal(M.anslaAreal('01', '111', 1, { m2: 100, hoyde: 5, hoyder: h(7) }), 170);
+assert.equal(M.anslaAreal('01', '111', 1, { m2: 130, hoyde: 5, hoyder: h(1) }), 165);   // ubrukelig måling: tilbake til grunnflaten
+const F = createRequire(import.meta.url)('./fliser.js'), fl = F.flis(59.2138, 9.6017), cx = fl.px * 4096, cy = fl.py * 4096;
+const bg = F.finn({ utstrekning: 4096, bygg: [{ ringer: [[[cx - 10, cy - 8], [cx + 10, cy - 8], [cx + 10, cy + 8], [cx - 10, cy + 8]]], hoyde: 5 }] }, 59.2138, 9.6017);
+assert(bg.punkter.length > 30 && bg.punkter.length <= 50 && bg.punkter.every(([x, y]) => Math.abs(x - 9.6017) < 3e-4 && Math.abs(y - 59.2138) < 2e-4));
 console.log('alle modelltester ok');
