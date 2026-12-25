@@ -172,6 +172,10 @@ document.addEventListener('click', e => { if (!e.target.closest('#sokform')) luk
 const BYGG = { 111: 'Enebolig', 112: 'Enebolig med hybel eller sokkelleilighet', 113: 'Våningshus', 121: 'Tomannsbolig, vertikaldelt', 122: 'Tomannsbolig, horisontaldelt', 123: 'Våningshus, vertikaldelt tomannsbolig', 124: 'Våningshus, horisontaldelt tomannsbolig', 131: 'Rekkehus', 133: 'Kjede- eller atriumhus', 135: 'Terrassehus', 136: 'Småhus med 3 boliger eller flere', 141: 'Stort boligbygg, 2 etasjer', 142: 'Stort boligbygg, 3–4 etasjer', 143: 'Stort boligbygg, 5 etasjer eller mer', 144: 'Stort sammenbygd boligbygg, 2 etasjer', 145: 'Stort sammenbygd boligbygg, 3–4 etasjer', 146: 'Stort sammenbygd boligbygg, 5 etasjer eller mer', 151: 'Bo- og servicesenter', 152: 'Studentboliger', 159: 'Annen bygning for bofellesskap', 161: 'Hytte eller annen fritidsbolig', 162: 'Helårsbolig brukt som fritidsbolig', 163: 'Våningshus brukt som fritidsbolig', 171: 'Seterhus, rorbu eller lignende', 172: 'Skogs- eller utmarkskoie', 181: 'Garasje, uthus eller anneks', 182: 'Garasje, uthus eller anneks til fritidsbolig', 183: 'Naust, båthus eller sjøbu', 193: 'Boligbrakke' };
 const STATUS = { TB: 'Tatt i bruk', FA: 'Ferdigattest', MB: 'Midlertidig brukstillatelse', IG: 'Igangsettingstillatelse', RA: 'Rammetillatelse', MT: 'Meldingssak registrert', MF: 'Meldingssak fullført', FS: 'Fritatt for søknadsplikt', IP: 'Ikke pliktig registrert' };
 const byggnavn = b => BYGG[b.kode] || (+b.kode >= 200 ? 'Annet enn bolig (næring, offentlig e.l.)' : 'Annen bygning');
+// Annonser kan ikke hentes automatisk uten avtale (FINN forbyr det), så vi lenker til riktig bolig og lar brukeren notere.
+const ANNONSE = { aktiv: 'Til salgs nå', solgt: 'Lagt ut og solgt', trukket: 'Lagt ut, men ikke solgt', nei: 'Fant ingen annonse' };
+const historikk = a => 'https://eiendomssjekk.no/' + (a.festenummer ? 'sok?q=' + encodeURIComponent(`${a.adressetekst} ${a.poststed || ''}`) : `eiendom/${a.kommunenummer}-${a.gardsnummer}-${a.bruksnummer}`);
+const finnSok = a => 'https://www.finn.no/realestate/homes/search.html?q=' + encodeURIComponent(`${a.adressetekst} ${tittel(a.poststed)}`.trim());
 let B = null, apneNr = 0;
 
 async function apne(a, fraHistorikk, strok) {
@@ -184,7 +188,7 @@ async function apne(a, fraHistorikk, strok) {
   L.circleMarker([lat, lon], { radius: 7, color: '#fff', weight: 3, fillColor: '#b9561b', fillOpacity: 1 }).addTo(lag);
   const id = 'bolig:' + a.adresseid, lagret = lager.les(id, {});
   if (strok && lagret.strok === undefined) { lagret.strok = strok; lager.skriv(id, lagret); }   // samme nabolag, samme beliggenhet
-  B = { a, id, inn: { type: '', areal: '', standard: 5, strok: 0, forrigePris: '', forrigeTid: '', salg: [], ...lagret }, brukerType: !!lagret.type, priser: {}, indeks: null };
+  B = { a, id, inn: { type: '', areal: '', standard: 5, strok: 0, forrigePris: '', forrigeTid: '', annonse: '', annonsePris: '', annonseTid: '', salg: [], ...lagret }, brukerType: !!lagret.type, priser: {}, indeks: null };
   tegnRamme(); window.scrollTo(0, 0);
 
   const pTomt = hentTomt(a).catch(() => undefined), pBygg = hentBygg(a).catch(() => undefined);
@@ -226,6 +230,11 @@ function tegnRamme() {
       <label class="hel"><span>Standard: <em id="stdtekst"></em></span><input id="standard" type="range" min="1" max="10" value="${+inn.standard}"></label>
       <label class="hel"><span>Beliggenhet i kommunen</span><select id="strok">${[[-.2, 'Mye rimeligere enn snittet (−20 %)'], [-.1, 'Litt rimeligere enn snittet (−10 %)'], [0, 'Som snittet i kommunen'], [.1, 'Litt dyrere enn snittet (+10 %)'], [.2, 'Mye dyrere enn snittet (+20 %)'], [.35, 'Blant de dyreste strøkene (+35 %)']].map(([v, t]) => `<option value="${v}"${v === +inn.strok ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div><div id="typevarsel"></div></section>
+  <section><h2>Lagt ut for salg?</h2>
+    <p class="annonse" id="annonsestatus"></p><p class="hint" id="annonsehint"></p>
+    <p class="knapper"><a class="knapp" href="${esc(historikk(a))}" target="_blank" rel="noopener">Se annonser og salg</a><a class="knapp" href="${esc(finnSok(a))}" target="_blank" rel="noopener">Søk på FINN</a></p>
+    <div class="felter"><label class="hel"><span>Hva fant du?</span><select id="annonse"><option value="">Ikke sjekket</option>${Object.entries(ANNONSE).map(([k, v]) => `<option value="${k}"${k === inn.annonse ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label class="medpris"><span>Prisantydning <em>(kr)</em></span><input id="annonsePris" inputmode="numeric" value="${esc(inn.annonsePris)}"></label><label class="medpris"><span>Lagt ut</span><select id="annonseTid">${tidvalg(inn.annonseTid)}</select></label></div></section>
   <section><h2>Slik er verdien regnet ut</h2>
     <div class="modell"><div class="hode"><span>Prisnivået i kommunen</span><b id="m-snitt"></b></div><p class="hint" id="h-snitt"></p></div>
     <div class="modell"><div class="hode"><span>Forrige salg, justert til i dag</span><b id="m-forrige"></b></div><p class="hint" id="h-forrige"></p>
@@ -236,10 +245,10 @@ function tegnRamme() {
   <section><h2>Naturfare</h2><div id="fare"><p class="hint laster">Sjekker NVEs kart …</p></div></section>
   <section><h2>Prisutvikling</h2><div id="utvikling"><p class="hint laster">Venter på boligtype …</p></div></section>
   <section id="nabodel"><h2>Sammenlignbare boliger i nærområdet</h2><div id="naboer"><p class="hint">Venter på boligtype …</p></div></section>
-  <section class="kilder"><p>Verdien er et grovt anslag og ikke en takst eller e-takst. Kvadratmeterpriser og indeks er fra <a href="https://www.ssb.no/bpi" target="_blank" rel="noopener">SSB</a>. Justeringene for størrelse, standard og beliggenhet, og spennet rundt verdien, er skjønn.</p><p>Adresser, tomt og bygninger er fra Kartverket, faresoner fra NVE. Grunnflaten på bygninger er fra <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, via OpenFreeMap og OpenMapTiles. Eier og heftelser finner du hos <a href="https://seeiendom.kartverket.no/" target="_blank" rel="noopener">Se eiendom</a>.</p><p>Det du skriver inn, lagres bare i denne nettleseren.</p></section>`;
-  for (const k of ['areal', 'standard', 'strok', 'forrigePris', 'forrigeTid']) $('#' + k)?.addEventListener('input', e => { inn[k] = e.target.value; lagre(); regn(); });
+  <section class="kilder"><p>Verdien er et grovt anslag og ikke en takst eller e-takst. Kvadratmeterpriser og indeks er fra <a href="https://www.ssb.no/bpi" target="_blank" rel="noopener">SSB</a>. Justeringene for størrelse, standard og beliggenhet, og spennet rundt verdien, er skjønn.</p><p>Adresser, tomt og bygninger er fra Kartverket, faresoner fra NVE. Grunnflaten på bygninger er fra <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, via OpenFreeMap og OpenMapTiles. Annonser og tinglyste salg åpnes hos Eiendomssjekk og FINN, som er egne tjenester. Eier og heftelser finner du hos <a href="https://seeiendom.kartverket.no/" target="_blank" rel="noopener">Se eiendom</a>.</p><p>Det du skriver inn, lagres bare i denne nettleseren.</p></section>`;
+  for (const k of ['areal', 'standard', 'strok', 'forrigePris', 'forrigeTid', 'annonse', 'annonsePris', 'annonseTid']) $('#' + k)?.addEventListener('input', e => { inn[k] = e.target.value; lagre(); regn(); });
   $('#type').addEventListener('input', e => { inn.type = e.target.value; B.brukerType = !!inn.type; lagre(); velgType(); });
-  $('#forrigePris').addEventListener('change', e => { const n = nr(e.target.value); if (n) e.target.value = inn.forrigePris = tall(n); lagre(); });
+  for (const k of ['forrigePris', 'annonsePris']) $('#' + k).addEventListener('change', e => { const n = nr(e.target.value); if (n) e.target.value = inn[k] = tall(n); lagre(); });
   $('#leggtil').addEventListener('click', () => { inn.salg.push({ pris: '', areal: '', tid: '' }); tegnSalg(); $('#salgliste').lastElementChild.querySelector('input').focus(); });
   const b = B;
   new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); b.naboSynlig = true; if (B === b) visNaboer(); } }, { rootMargin: '500px' }).observe($('#nabodel'));
@@ -256,8 +265,8 @@ async function visNaboer() {
   if (B !== b || b.inn.type !== type) return;
   b.naboLag?.clearLayers(); b.naboLag = L.layerGroup().addTo(lag);
   if (!l.length) { el.innerHTML = '<p class="hint">Fant ingen boliger av samme type i nærheten.</p>'; return; }
-  el.innerHTML = `<p class="hint">Valgt ut fra type, avstand og ${type === '03' ? 'antall enheter i bygget' : 'tomtestørrelse'}. Prisene er våre anslag ut fra størrelse og prisnivået i kommunen, ikke det boligene ble solgt for.${type === '03' ? ' For hvert bygg gjelder prisen en gjennomsnittlig leilighet.' : ''} Vet du salgsprisen, kan du legge den inn i utregningen.</p>
-  <ul class="naboer">${l.map((x, i) => `<li><div><a href="${esc(lenke(x.a))}" data-i="${i}">${esc(x.a.adressetekst)}</a><small>${esc(byggnavn(x))}</small><small>${[x.meter < 1000 ? `${Math.max(10, Math.round(x.meter / 10) * 10)} m unna` : `${(x.meter / 1000).toFixed(1).replace('.', ',')} km unna`, type === '03' ? (x.enheter ? `${x.enheter} ${x.enheter === 1 ? 'enhet' : 'enheter'} i bygget` : '') : x.tomt ? `tomt ${tall(x.tomt)} m²` : ''].filter(Boolean).join(', ')}</small></div><div class="pris"><b data-pris="${i}">…</b><small>${x.m2 ? 'Anslått' : 'Typisk'} ${x.m2 || M.TYPISK[type]} m²</small></div><button type="button" data-i="${i}" aria-label="Legg inn salgspris for ${esc(x.a.adressetekst)}">Legg inn salgspris</button></li>`).join('')}</ul>`;
+  el.innerHTML = `<p class="hint">Valgt ut fra type, avstand og ${type === '03' ? 'antall enheter i bygget' : 'tomtestørrelse'}. Prisene er våre anslag ut fra størrelse og prisnivået i kommunen, ikke det boligene ble solgt for.${type === '03' ? ' For hvert bygg gjelder prisen en gjennomsnittlig leilighet.' : ''} Under «Annonser og salg» kan du se om boligen er lagt ut eller solgt, og så legge salgsprisen inn i utregningen.</p>
+  <ul class="naboer">${l.map((x, i) => `<li><div><a href="${esc(lenke(x.a))}" data-i="${i}">${esc(x.a.adressetekst)}</a><small>${esc(byggnavn(x))}</small><small>${[x.meter < 1000 ? `${Math.max(10, Math.round(x.meter / 10) * 10)} m unna` : `${(x.meter / 1000).toFixed(1).replace('.', ',')} km unna`, type === '03' ? (x.enheter ? `${x.enheter} ${x.enheter === 1 ? 'enhet' : 'enheter'} i bygget` : '') : x.tomt ? `tomt ${tall(x.tomt)} m²` : ''].filter(Boolean).join(', ')}</small></div><div class="pris"><b data-pris="${i}">…</b><small>${x.m2 ? 'Anslått' : 'Typisk'} ${x.m2 || M.TYPISK[type]} m²</small></div><button type="button" data-i="${i}" aria-label="Legg inn salgspris for ${esc(x.a.adressetekst)}">Legg inn salgspris</button><a class="histlenke" href="${esc(historikk(x.a))}" target="_blank" rel="noopener" aria-label="Se annonser og salg for ${esc(x.a.adressetekst)}">Annonser og salg</a></li>`).join('')}</ul>`;
   b.naboer = l; regn();
   l.forEach(x => L.circleMarker([x.a.representasjonspunkt.lat, x.a.representasjonspunkt.lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#12372f', fillOpacity: 1, bubblingMouseEvents: false }).bindTooltip(esc(x.a.adressetekst)).on('click', () => apne(x.a, false, +b.inn.strok)).addTo(b.naboLag));
   el.onclick = e => {
@@ -291,8 +300,16 @@ function regn() {
   for (const k of ['snitt', 'forrige', 'salg']) $('#m-' + k).innerHTML = mod[k] ? kr(mod[k].verdi) : '<span class="tom">Ikke med</span>';
   $('#h-snitt').textContent = p ? `${tall(p.pris)} kr per m² i ${p.navn} for denne boligtypen. Snitt av ${tall(p.antall)} salg fra ${kvartal(p.fra)} til ${kvartal(p.til)}.${p.niva !== 'kommune' ? ' Kommunen har for få salg til at SSB publiserer egne tall, så anslaget er ekstra usikkert.' : ''}`
     : B.prisFeil ? 'Fikk ikke hentet priser fra SSB. Last siden på nytt for å prøve igjen.' : !type ? 'Velg boligtype for å regne ut.' : 'Henter priser fra SSB …';
-  $('#h-forrige').textContent = mod.forrige ? `Prisene i ${indeks.navn} har endret seg ${mod.forrige.faktor >= 1 ? '+' : '−'}${tall(Math.abs(mod.forrige.faktor - 1) * 100)} % siden da. Oppussing er ikke regnet med.` : 'Gir det sikreste anslaget. Skriv inn hva boligen sist ble solgt for, medregnet fellesgjeld.';
+  $('#h-forrige').textContent = mod.forrige ? `Prisene i ${indeks.navn} har endret seg ${mod.forrige.faktor >= 1 ? '+' : '−'}${tall(Math.abs(mod.forrige.faktor - 1) * 100)} % siden da. Oppussing er ikke regnet med.` : 'Gir det sikreste anslaget. Skriv inn hva boligen sist ble solgt for, medregnet fellesgjeld. Tinglyste salg finner du under «Se annonser og salg».';
   $('#h-salg').textContent = mod.salg ? `Medianen av ${mod.salg.antall} salg, justert for størrelse og prisvekst.` : 'Legg inn boliger som ligner. Tre eller flere gir best resultat.';
+  const ap = nr(inn.annonsePris), ute = inn.annonse && inn.annonse !== 'nei', harPris = ute && ap > 0;
+  $('#annonsestatus').textContent = (ANNONSE[inn.annonse] || 'Ikke sjekket ennå') + (harPris ? `, ${tall(ap)} kr` : '') + (ute && inn.annonseTid ? ` (${kvartal(inn.annonseTid)})` : '');
+  document.querySelectorAll('.medpris').forEach(e => { e.hidden = !ute; });
+  const avvik = harPris && r.verdi ? Math.round((ap / r.verdi - 1) * 100) : null;
+  $('#annonsehint').textContent = harPris && avvik !== null && (inn.annonse === 'aktiv' || !inn.annonseTid) ? (avvik ? `Prisantydningen er ${Math.abs(avvik)} % ${avvik > 0 ? 'over' : 'under'} anslaget vårt.` : 'Prisantydningen er lik anslaget vårt.')
+    : harPris ? 'Prisantydningen er fra da boligen ble lagt ut, og teller ikke med i verdien.'
+      : ute ? 'Skriv inn prisantydningen, så husker siden den.' : inn.annonse === 'nei' ? 'Eldre annonser kan mangle i oversiktene.'
+        : 'Vi kan ikke hente annonser automatisk. Åpne boligen under, og noter det du finner.';
   // Naboene får samme prisnivå og beliggenhet, men eget areal
   document.querySelectorAll('#naboer [data-pris]').forEach(e => {
     const x = B.naboer?.[e.dataset.pris]; if (!x || !p) return;
