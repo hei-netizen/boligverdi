@@ -1,0 +1,21 @@
+import { createRequire } from 'module'; import assert from 'assert';
+const M = createRequire(import.meta.url)('./modell.js');
+const nær = (a, b, t = 1e-6) => assert(Math.abs(a - b) <= t * Math.max(1, Math.abs(b)), `${a} ≠ ${b}`);
+const indeks = [{ tid: '2020K1', v: 100 }, { tid: '2024K1', v: 120 }, { tid: '2026K3', v: 150 }];
+const g = { type: '03', areal: 65, standard: 5, strok: 0, snitt: 100000, indeks, salg: [] };
+nær(M.beregn(g).verdi, 6500000);
+assert(M.beregn({ ...g, areal: 30 }).verdi / 30 > 100000);
+assert(M.beregn({ ...g, standard: 8 }).verdi > 6500000);
+nær(M.faktor(indeks, '2020K1'), 1.5); nær(M.faktor(indeks, '2026K4'), 1); assert.equal(M.faktor(indeks, '1980K1'), null);
+const f = M.beregn({ ...g, forrige: { pris: 4000000, tid: '2020K1' } });
+nær(f.modeller[1].verdi, 6000000); nær(f.verdi, (6500000 + 3 * 6000000) / 4); assert(f.lav <= 6000000 && f.hoy >= 6500000);
+nær(M.beregn({ ...g, snitt: null, salg: [{ pris: 6500000, areal: 65, tid: '2026K3' }] }).verdi, 6500000);
+assert.equal(M.beregn({ ...g, type: '' }).verdi, null); assert.equal(M.beregn({ ...g, areal: NaN }).verdi, null);
+nær(M.kvmpris([{ tid: 'a', pris: 9, antall: 9 }, { tid: 'b', pris: 10, antall: 1 }, { tid: 'c', pris: 20, antall: 3 }, { tid: 'd', pris: null, antall: 1 }, { tid: 'e', pris: 10, antall: 1 }, { tid: 'f', pris: 10, antall: 1 }]).pris, 90 / 6);
+assert.equal(M.kvmpris([{ pris: null }]), null);
+assert.equal(M.boligtype('142'), '03'); assert.equal(M.boligtype('161'), null); assert.equal(M.boligtype('131'), '02');
+assert.equal(M.indeksregion('0301'), '001'); assert.equal(M.indeksregion('1144'), '008'); assert.equal(M.indeksregion('5501'), '011');
+// 0,001° x 0,001° ved 60°N ≈ 55,8 x 111,4 m
+nær(M.polyareal([[[10, 60], [10.001, 60], [10.001, 60.001], [10, 60.001], [10, 60]]]), 6216, 0.01);
+assert(M.iPolygon([10.0005, 60.0005], [[[10, 60], [10.001, 60], [10.001, 60.001], [10, 60.001], [10, 60]]]));
+console.log('alle modelltester ok');

@@ -1,0 +1,84 @@
+:root{--blekk:#13241f;--dempet:#566760;--linje:#d5deda;--flate:#fff;--felt:#f1f5f3;--gran:#12372f;--gran2:#1d6a56;--kote:#b9561b;--advar:#8a3b00;--advarflate:#fdf0e4;
+  font-family:"Schibsted Grotesk",system-ui,sans-serif;color:var(--blekk);line-height:1.5;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--flate);font-size:16px}
+#kart{position:fixed;inset:0;background:#e6ecea;z-index:0}
+#panel{position:relative;z-index:1;background:var(--flate)}
+h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}
+h1{font-size:2.1rem;line-height:1.08;letter-spacing:-.025em;font-weight:700;text-wrap:balance}
+h2{font-size:1.2rem;letter-spacing:-.01em;line-height:1.25;font-weight:700}
+.skjult{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.merke{font-weight:800;letter-spacing:-.02em;color:var(--gran);text-decoration:none;font-size:1.05rem;display:inline-block;padding:4px 0}
+.intro{margin:20px 0 18px}.intro p{color:var(--dempet);margin-top:8px}
+header{padding:20px 24px 18px}
+#sokform{position:relative;margin-top:10px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;height:46px;border:1px solid #93a59e;border-radius:8px;background:#fff;padding:0 12px;font-size:16px}
+#sok{height:54px;border:2px solid var(--gran);font-size:1.05rem;padding:0 16px}
+:focus-visible{outline:3px solid #f0a05a;outline-offset:2px}
+#treff{position:absolute;left:0;right:0;top:60px;list-style:none;background:#fff;border-radius:8px;box-shadow:0 10px 32px #13241f33;overflow:auto;max-height:52vh;z-index:5}
+#treff li{padding:11px 16px;cursor:pointer}#treff li+li{border-top:1px solid var(--linje)}
+#treff li[aria-selected=true],#treff li:hover{background:var(--felt)}
+#treff small{display:block;color:var(--dempet);font-size:.88rem}
+#melding{color:var(--dempet);font-size:.94rem}#melding:not(:empty){margin-top:10px}
+#siste{margin-top:14px;display:flex;flex-direction:column;align-items:flex-start}
+#siste b{font-size:.9rem;font-weight:600;color:var(--dempet)}
+#siste a{color:var(--gran2);padding:7px 0;text-underline-offset:3px}
+body.valgt .intro,body.valgt #siste{display:none}
+/* Boligside */
+section{padding:24px;border-top:1px solid var(--linje)}
+.topp h1{font-size:1.75rem}.topp>p{color:var(--dempet);margin-top:4px}
+.verdi{background:var(--gran);color:#fff;border:0}
+.verdi .tall{font-size:clamp(2.2rem,9vw,2.9rem);font-weight:700;letter-spacing:-.035em;line-height:1.05;margin:6px 0 4px;white-space:nowrap}
+.verdi p{color:#cfe0da}.verdi .mangler{color:#fff;font-size:1.1rem}
+.spenn{position:relative;height:6px;border-radius:3px;background:#ffffff2b;margin:20px 0 8px}
+.spenn i{position:absolute;top:-5px;width:4px;height:16px;border-radius:2px;background:#f0a05a;transform:translateX(-50%)}
+.ender{display:flex;justify-content:space-between;font-size:.94rem}
+.verdi .merk{margin-top:14px;font-size:.94rem}
+.felter{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.felter .hel{grid-column:1/-1}
+label>span,.lab{display:block;font-weight:600;font-size:.94rem;margin-bottom:5px}
+label em{font-style:normal;color:var(--dempet);font-weight:400}
+input[type=range]{padding:0;border:0;height:30px;accent-color:var(--gran2)}
+.hint{color:var(--dempet);font-size:.92rem;margin-top:6px}
+.varsel{background:var(--advarflate);color:var(--advar);padding:12px 14px;border-radius:8px;margin-top:14px;font-size:.96rem}
+.modell{padding:16px 0;border-top:1px solid var(--linje)}.modell:first-of-type{border:0;padding-top:12px}
+.modell .hode{display:flex;justify-content:space-between;gap:16px;font-weight:600}
+.modell .hode b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.modell .tom{color:var(--dempet);font-weight:400}
+.salg{display:grid;grid-template-columns:1.4fr .8fr 1.1fr 44px;gap:8px;margin-top:10px;align-items:end}
+.salg label>span{font-size:.86rem}
+.salg input,.salg select{padding:0 9px}
+button{cursor:pointer;border:1px solid #93a59e;background:#fff;border-radius:8px;min-height:44px;padding:0 16px;font-weight:600}
+button:hover{background:var(--felt)}
+.fjern{padding:0;border-color:transparent;font-size:1.3rem;font-weight:400;height:46px}
+.leggtil{margin-top:12px}
+dl{margin-top:10px}
+dl div{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-top:1px solid var(--linje)}dl div:first-child{border:0}
+dt{color:var(--dempet)}dd{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.fare{list-style:none;margin-top:10px}.fare li{display:grid;grid-template-columns:24px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--linje)}.fare li:first-child{border:0}
+.fare svg{width:22px;height:22px;margin-top:1px}.fare small{display:block;color:var(--dempet);font-size:.92rem}
+.ja svg{color:var(--kote)}.nei svg{color:var(--gran2)}.ukjent svg{color:#7b8a84}
+.graf{position:relative;margin-top:14px;touch-action:pan-y}.graf svg{display:block;width:100%;height:auto;overflow:visible}
+.graf text{font-size:12px;fill:var(--dempet)}
+.tips{position:absolute;top:0;pointer-events:none;background:var(--blekk);color:#fff;border-radius:6px;padding:5px 9px;font-size:.86rem;white-space:nowrap;transform:translateX(-50%)}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;padding:8px 0;color:var(--gran2)}
+table{border-collapse:collapse;width:100%;font-size:.94rem;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:6px 0;border-top:1px solid var(--linje)}td:first-child,th:first-child{text-align:left}
+.kilder{color:var(--dempet);font-size:.92rem}.kilder p+p{margin-top:8px}a{color:var(--gran2);text-underline-offset:3px}
+.laster{color:var(--dempet)}
+/* Mobil: kart øverst, panel under */
+@media(max-width:859px){
+  #kart{position:sticky;top:0;height:38vh;inset:auto}
+  body.hjem #kart{height:46vh}
+  #panel{border-radius:16px 16px 0 0;margin-top:-16px}
+  header,section{padding-left:18px;padding-right:18px}
+  .leaflet-bottom{bottom:18px}
+}
+@media(max-width:430px){.salg{grid-template-columns:1fr 1fr 44px}.salg label:first-child{grid-column:1/-1}}
+@media(min-width:860px){
+  #kart{left:480px}
+  #panel{width:480px;min-height:100%;box-shadow:0 0 28px #13241f2e}
+  body.hjem header{padding-top:28px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}

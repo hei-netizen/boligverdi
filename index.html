@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Boligverdi</title>
+<meta name="description" content="Søk opp en adresse i Norge og se verdianslag, tomt, bygning og naturfare.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12372f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="hjem">
+<div id="kart" aria-label="Kart. Klikk på en bolig for å slå den opp."></div>
+<main id="panel">
+  <header>
+    <a class="merke" href="./" aria-label="Boligverdi, til forsiden">Boligverdi</a>
+    <div class="intro">
+      <h1>Hva er boligen verdt?</h1>
+      <p>Søk opp en adresse i Norge, eller trykk på et hus i kartet.</p>
+    </div>
+    <form id="sokform" role="search" autocomplete="off">
+      <label class="skjult" for="sok">Adresse</label>
+      <input id="sok" type="search" placeholder="Gateadresse og sted" role="combobox" aria-expanded="false" aria-controls="treff" aria-autocomplete="list" enterkeyhint="search">
+      <ul id="treff" role="listbox" hidden></ul>
+    </form>
+    <p id="melding" role="status"></p>
+    <div id="siste"></div>
+  </header>
+  <div id="bolig" hidden></div>
+</main>
+<script src="vendor/leaflet.js"></script>
+<script src="modell.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

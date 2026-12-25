@@ -1,0 +1,85 @@
+/* Verdimodellen. Rene funksjoner uten nettverk, så de kan testes med `node test.mjs`.
+   SSB-tallene er ekte. Konstantene under er SKJØNN, ikke kalibrert mot faktiske salg. */
+(function (rot) {
+  const TYPER = { '01': 'Enebolig', '02': 'Småhus (rekkehus, tomannsbolig)', '03': 'Leilighet' };
+  const TYPISK = { '01': 165, '02': 110, '03': 65 };   // antatt snittstørrelse bak SSBs m²-pris
+  const ELAST = -0.2;                                  // små boliger har høyere m²-pris
+  const PER_STANDARD = 0.03;                           // per trinn fra 5 på skalaen 1–10
+
+  // Indeksregion i SSB-tabell 07221 ut fra kommunenummer
+  function indeksregion(k) {
+    const e = { '0301': '001', '3201': '001', '1103': '002', '4601': '003', '5001': '004' }[k];
+    if (e) return e;
+    return { 32: '005', 31: '006', 33: '006', 39: '006', 40: '006', 34: '007', 42: '008', 11: '008',
+      15: '009', 46: '009', 50: '010', 18: '011', 55: '011', 56: '011' }[k.slice(0, 2)] || 'TOTAL';
+  }
+  // Matrikkelens bygningstypekode -> SSBs boligtype. null = ikke vanlig bolig.
+  function boligtype(kode) {
+    const n = +kode;
+    if (n >= 111 && n <= 113) return '01';
+    if (n >= 121 && n <= 136) return '02';
+    if (n >= 141 && n <= 146) return '03';
+    return null;
+  }
+  const storrelse = (m2, type) => Math.pow(m2 / TYPISK[type], ELAST);
+
+  // Omsetningsvektet snitt av de fire siste kvartalene som har pris
+  function kvmpris(rader) {
+    const r = rader.filter(x => x.pris).slice(-4);
+    if (!r.length) return null;
+    const n = r.reduce((s, x) => s + (x.antall || 1), 0);
+    return { pris: r.reduce((s, x) => s + x.pris * (x.antall || 1), 0) / n, antall: n, fra: r[0].tid, til: r[r.length - 1].tid };
+  }
+  // Indeksfaktor fra salgskvartal til siste kvartal. indeks = [{tid:'2020K1', v:…}]
+  function faktor(indeks, tid) {
+    const med = indeks.filter(x => x.v);
+    const da = med.find(x => x.tid === tid), na = med[med.length - 1];
+    if (!na) return null;
+    if (tid > na.tid) return 1;                        // solgt etter siste publiserte kvartal
+    return da ? na.v / da.v : null;
+  }
+  const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+  function beregn(b) {
+    // b: {type, areal, standard, strok, snitt, indeks, forrige:{pris,tid}, salg:[{pris,areal,tid}]}
+    const ut = [];
+    if (!b.type || !(b.areal > 0)) return { modeller: ut, verdi: null };
+    if (b.snitt) ut.push({ id: 'snitt', vekt: 1, usikker: 0.25,
+      verdi: b.snitt * b.areal * storrelse(b.areal, b.type) * (1 + (b.standard - 5) * PER_STANDARD) * (1 + b.strok) });
+    if (b.forrige && b.forrige.pris > 0) {
+      const f = faktor(b.indeks, b.forrige.tid);
+      if (f) ut.push({ id: 'forrige', vekt: 3, usikker: 0.12, verdi: b.forrige.pris * f, faktor: f });
+    }
+    const s = (b.salg || []).map(x => {
+      const f = faktor(b.indeks, x.tid);
+      return f && x.pris > 0 && x.areal > 0 ? x.pris * f / x.areal / storrelse(x.areal, b.type) : null;
+    }).filter(Boolean);
+    if (s.length) ut.push({ id: 'salg', vekt: Math.min(s.length, 4), usikker: s.length >= 3 ? 0.12 : 0.18, antall: s.length,
+      verdi: median(s) * storrelse(b.areal, b.type) * b.areal });
+    if (!ut.length) return { modeller: ut, verdi: null };
+    const w = ut.reduce((t, m) => t + m.vekt, 0);
+    const verdi = ut.reduce((t, m) => t + m.verdi * m.vekt, 0) / w;
+    const u = Math.min(...ut.map(m => m.usikker));
+    // Spennet dekker alltid alle modellene, så uenighet mellom dem blir synlig
+    return { modeller: ut, verdi, lav: Math.min(verdi * (1 - u), ...ut.map(m => m.verdi)), hoy: Math.max(verdi * (1 + u), ...ut.map(m => m.verdi)) };
+  }
+
+  // Areal i m² av GeoJSON-polygon (lon/lat), lokal plan tilnærming
+  function polyareal(ringer) {
+    const lat0 = ringer[0][0][1] * Math.PI / 180, mx = 111412.84 * Math.cos(lat0) - 93.5 * Math.cos(3 * lat0), my = 111132.92 - 559.82 * Math.cos(2 * lat0);
+    const o = ringer[0][0];
+    const a = r => { let s = 0; for (let i = 0; i < r.length - 1; i++) { const [x1, y1] = r[i], [x2, y2] = r[i + 1];
+      s += (x1 - o[0]) * mx * (y2 - o[1]) * my - (x2 - o[0]) * mx * (y1 - o[1]) * my; } return Math.abs(s / 2); };
+    return a(ringer[0]) - ringer.slice(1).reduce((s, r) => s + a(r), 0);
+  }
+  function iPolygon([x, y], ringer) {
+    let inne = false;
+    for (const r of ringer) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inne = !inne;
+    }
+    return inne;
+  }
+  const M = { TYPER, TYPISK, indeksregion, boligtype, kvmpris, faktor, beregn, polyareal, iPolygon };
+  if (typeof module !== 'undefined' && module.exports) module.exports = M; else rot.Modell = M;
+})(this);
